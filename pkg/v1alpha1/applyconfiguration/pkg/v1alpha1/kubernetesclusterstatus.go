@@ -9,12 +9,11 @@ package v1alpha1
 // It contains the current state, phase, and conditions of the cluster.
 type KubernetesClusterStatusApplyConfiguration struct {
 	State *KubernetesClusterClusterStateApplyConfiguration `json:"state,omitempty"`
-	Phase *string                                          `json:"phase,omitempty"`
-	// Provisioning, Running, Deleting, Failed, Updating
+	// Phase is one of Provisioning, Running, Deleting, Failed, Updating.
+	Phase   *string `json:"phase,omitempty"`
 	Message *string `json:"message,omitempty"`
 	// Human-readable message describing current activity
-	Workers *int `json:"workers,omitempty"`
-	// Total number of worker machines
+	Workers    *int                                           `json:"workers,omitempty"`
 	Conditions []KubernetesClusterConditionApplyConfiguration `json:"conditions,omitempty"`
 	// Upgrade is the node an upgrade rebooted and has not yet seen come back.
 	Upgrade *KubernetesClusterUpgradeStatusApplyConfiguration `json:"upgrade,omitempty"`

@@ -996,6 +996,11 @@ spec:
                       type: string
                     message:
                       type: string
+                    observedGeneration:
+                      description: |-
+                        ObservedGeneration is the .metadata.generation the condition was set
+                        for. statusapply writes it on every condition.
+                      type: integer
                     reason:
                       type: string
                     status:
@@ -1013,6 +1018,8 @@ spec:
               message:
                 type: string
               phase:
+                description: Phase is one of Provisioning, Running, Deleting, Failed,
+                  Updating.
                 type: string
               state:
                 properties:
@@ -1428,10 +1435,6 @@ spec:
                 type: object
               workers:
                 type: integer
-            required:
-            - conditions
-            - phase
-            - state
             type: object
         type: object
     served: true

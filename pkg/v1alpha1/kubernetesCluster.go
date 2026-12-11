@@ -172,11 +172,15 @@ type KubernetesClusterAutoscalingSpec struct {
 // KubernetesClusterStatus represents the status of a Kubernetes cluster.
 // It contains the current state, phase, and conditions of the cluster.
 type KubernetesClusterStatus struct {
-	State      KubernetesClusterClusterState `json:"state"`
-	Phase      string                        `json:"phase"`             // Provisioning, Running, Deleting, Failed, Updating
-	Message    string                        `json:"message,omitempty"` // Human-readable message describing current activity
-	Workers    int                           `json:"workers,omitempty"` // Total number of worker machines
-	Conditions []KubernetesClusterCondition  `json:"conditions"`
+	// +optional
+	State KubernetesClusterClusterState `json:"state,omitzero"`
+	// Phase is one of Provisioning, Running, Deleting, Failed, Updating.
+	// +optional
+	Phase   string `json:"phase,omitempty"`
+	Message string `json:"message,omitempty"` // Human-readable message describing current activity
+	Workers int    `json:"workers,omitempty"` // Total number of worker machines
+	// +optional
+	Conditions []KubernetesClusterCondition `json:"conditions,omitempty"`
 	// Upgrade is the node an upgrade rebooted and has not yet seen come back.
 	// +optional
 	Upgrade *KubernetesClusterUpgradeStatus `json:"upgrade,omitempty"`
@@ -275,4 +279,8 @@ type KubernetesClusterCondition struct {
 	LastTransitionTime string `json:"lastTransitionTime"`                                            // LastTransitionTime is the last time the condition transitioned from one status to another.
 	Reason             string `json:"reason"`                                                        // Reason is a brief reason for the condition's last transition.
 	Message            string `json:"message"`                                                       // Message is a human-readable message indicating details about the condition.
+	// ObservedGeneration is the .metadata.generation the condition was set
+	// for. statusapply writes it on every condition.
+	// +optional
+	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
 }

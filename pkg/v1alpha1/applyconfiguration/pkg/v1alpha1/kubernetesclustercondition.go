@@ -14,6 +14,9 @@ type KubernetesClusterConditionApplyConfiguration struct {
 	Reason *string `json:"reason,omitempty"`
 	// Reason is a brief reason for the condition's last transition.
 	Message *string `json:"message,omitempty"`
+	// ObservedGeneration is the .metadata.generation the condition was set
+	// for. statusapply writes it on every condition.
+	ObservedGeneration *int64 `json:"observedGeneration,omitempty"`
 }
 
 // KubernetesClusterConditionApplyConfiguration constructs a declarative configuration of the KubernetesClusterCondition type for use with
@@ -59,5 +62,13 @@ func (b *KubernetesClusterConditionApplyConfiguration) WithReason(value string) 
 // If called multiple times, the Message field is set to the value of the last call.
 func (b *KubernetesClusterConditionApplyConfiguration) WithMessage(value string) *KubernetesClusterConditionApplyConfiguration {
 	b.Message = &value
+	return b
+}
+
+// WithObservedGeneration sets the ObservedGeneration field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the ObservedGeneration field is set to the value of the last call.
+func (b *KubernetesClusterConditionApplyConfiguration) WithObservedGeneration(value int64) *KubernetesClusterConditionApplyConfiguration {
+	b.ObservedGeneration = &value
 	return b
 }
