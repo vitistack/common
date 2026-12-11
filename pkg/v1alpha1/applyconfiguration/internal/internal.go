@@ -1070,6 +1070,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: state
       type:
         namedType: com.github.vitistack.common.pkg.v1alpha1.KubernetesClusterClusterState
+    - name: upgrade
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha1.KubernetesClusterUpgradeStatus
     - name: workers
       type:
         scalar: numeric
@@ -1131,6 +1134,18 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: string
     - name: value
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha1.KubernetesClusterUpgradeStatus
+  map:
+    fields:
+    - name: bootID
+      type:
+        scalar: string
+    - name: machine
+      type:
+        scalar: string
+    - name: talosVersion
       type:
         scalar: string
 - name: com.github.vitistack.common.pkg.v1alpha1.KubernetesClusterVersion

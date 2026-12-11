@@ -718,6 +718,25 @@ spec:
                 - lastUpdatedBy
                 - versions
                 type: object
+              upgrade:
+                description: Upgrade is the node an upgrade rebooted and has not yet
+                  seen come back.
+                properties:
+                  bootID:
+                    description: BootID is the node's boot ID before the reboot.
+                    type: string
+                  machine:
+                    description: Machine is the name of the rebooted Machine.
+                    type: string
+                  talosVersion:
+                    description: TalosVersion is the version installed before the
+                      reboot.
+                    type: string
+                required:
+                - bootID
+                - machine
+                - talosVersion
+                type: object
               workers:
                 type: integer
             required:

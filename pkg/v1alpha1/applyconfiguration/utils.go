@@ -134,6 +134,8 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &pkgv1alpha1.KubernetesClusterStorageApplyConfiguration{}
 	case v1alpha1.SchemeGroupVersion.WithKind("KubernetesClusterTaint"):
 		return &pkgv1alpha1.KubernetesClusterTaintApplyConfiguration{}
+	case v1alpha1.SchemeGroupVersion.WithKind("KubernetesClusterUpgradeStatus"):
+		return &pkgv1alpha1.KubernetesClusterUpgradeStatusApplyConfiguration{}
 	case v1alpha1.SchemeGroupVersion.WithKind("KubernetesClusterVersion"):
 		return &pkgv1alpha1.KubernetesClusterVersionApplyConfiguration{}
 	case v1alpha1.SchemeGroupVersion.WithKind("KubernetesClusterWorkers"):

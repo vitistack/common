@@ -16,6 +16,8 @@ type KubernetesClusterStatusApplyConfiguration struct {
 	Workers *int `json:"workers,omitempty"`
 	// Total number of worker machines
 	Conditions []KubernetesClusterConditionApplyConfiguration `json:"conditions,omitempty"`
+	// Upgrade is the node an upgrade rebooted and has not yet seen come back.
+	Upgrade *KubernetesClusterUpgradeStatusApplyConfiguration `json:"upgrade,omitempty"`
 }
 
 // KubernetesClusterStatusApplyConfiguration constructs a declarative configuration of the KubernetesClusterStatus type for use with
@@ -66,5 +68,13 @@ func (b *KubernetesClusterStatusApplyConfiguration) WithConditions(values ...*Ku
 		}
 		b.Conditions = append(b.Conditions, *values[i])
 	}
+	return b
+}
+
+// WithUpgrade sets the Upgrade field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Upgrade field is set to the value of the last call.
+func (b *KubernetesClusterStatusApplyConfiguration) WithUpgrade(value *KubernetesClusterUpgradeStatusApplyConfiguration) *KubernetesClusterStatusApplyConfiguration {
+	b.Upgrade = value
 	return b
 }

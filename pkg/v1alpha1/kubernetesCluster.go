@@ -172,6 +172,21 @@ type KubernetesClusterStatus struct {
 	Message    string                        `json:"message,omitempty"` // Human-readable message describing current activity
 	Workers    int                           `json:"workers,omitempty"` // Total number of worker machines
 	Conditions []KubernetesClusterCondition  `json:"conditions"`
+	// Upgrade is the node an upgrade rebooted and has not yet seen come back.
+	// +optional
+	Upgrade *KubernetesClusterUpgradeStatus `json:"upgrade,omitempty"`
+}
+
+// KubernetesClusterUpgradeStatus records a node rebooted by an upgrade. The
+// node's boot ID changes when it has rebooted; until then it can still report
+// the old version as running and ready.
+type KubernetesClusterUpgradeStatus struct {
+	// Machine is the name of the rebooted Machine.
+	Machine string `json:"machine"`
+	// BootID is the node's boot ID before the reboot.
+	BootID string `json:"bootID"`
+	// TalosVersion is the version installed before the reboot.
+	TalosVersion string `json:"talosVersion"`
 }
 
 type KubernetesClusterClusterState struct {
