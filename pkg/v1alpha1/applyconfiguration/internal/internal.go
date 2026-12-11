@@ -1009,6 +1009,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: networkNamespaceName
       type:
         scalar: string
+    - name: osVersion
+      type:
+        scalar: string
     - name: project
       type:
         scalar: string

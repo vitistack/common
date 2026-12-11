@@ -58,6 +58,11 @@ type KubernetesClusterSpecData struct {
 	Provider   KubernetesProviderType `json:"provider"`
 	Datacenter string                 `json:"datacenter"`
 
+	// OSVersion is the provider OS version every node should run, e.g.
+	// "v1.14.7" for Talos. Empty leaves nodes on their current version.
+	// +optional
+	OSVersion string `json:"osVersion,omitempty"`
+
 	// +kubebuilder:validation:Required
 	Region string `json:"region"`
 

@@ -9,16 +9,19 @@ import (
 // KubernetesClusterSpecDataApplyConfiguration represents a declarative configuration of the KubernetesClusterSpecData type for use
 // with apply.
 type KubernetesClusterSpecDataApplyConfiguration struct {
-	ClusterUID  *string                             `json:"clusterUid,omitempty"`
-	ClusterId   *string                             `json:"clusterId,omitempty"`
-	Provider    *pkgv1alpha1.KubernetesProviderType `json:"provider,omitempty"`
-	Datacenter  *string                             `json:"datacenter,omitempty"`
-	Region      *string                             `json:"region,omitempty"`
-	Zone        *string                             `json:"zone,omitempty"`
-	Project     *string                             `json:"project,omitempty"`
-	Workspace   *string                             `json:"workspace,omitempty"`
-	Workorder   *string                             `json:"workorder,omitempty"`
-	Environment *string                             `json:"environment,omitempty"`
+	ClusterUID *string                             `json:"clusterUid,omitempty"`
+	ClusterId  *string                             `json:"clusterId,omitempty"`
+	Provider   *pkgv1alpha1.KubernetesProviderType `json:"provider,omitempty"`
+	Datacenter *string                             `json:"datacenter,omitempty"`
+	// OSVersion is the provider OS version every node should run, e.g.
+	// "v1.14.7" for Talos. Empty leaves nodes on their current version.
+	OSVersion   *string `json:"osVersion,omitempty"`
+	Region      *string `json:"region,omitempty"`
+	Zone        *string `json:"zone,omitempty"`
+	Project     *string `json:"project,omitempty"`
+	Workspace   *string `json:"workspace,omitempty"`
+	Workorder   *string `json:"workorder,omitempty"`
+	Environment *string `json:"environment,omitempty"`
 	// NetworkNamespaceName is the name of the NetworkNamespace object in the same namespace
 	// that should be used for network configuration (VLAN, IP prefix, etc.).
 	// Operators will look up this specific NetworkNamespace by name to resolve
@@ -61,6 +64,14 @@ func (b *KubernetesClusterSpecDataApplyConfiguration) WithProvider(value pkgv1al
 // If called multiple times, the Datacenter field is set to the value of the last call.
 func (b *KubernetesClusterSpecDataApplyConfiguration) WithDatacenter(value string) *KubernetesClusterSpecDataApplyConfiguration {
 	b.Datacenter = &value
+	return b
+}
+
+// WithOSVersion sets the OSVersion field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the OSVersion field is set to the value of the last call.
+func (b *KubernetesClusterSpecDataApplyConfiguration) WithOSVersion(value string) *KubernetesClusterSpecDataApplyConfiguration {
+	b.OSVersion = &value
 	return b
 }
 
