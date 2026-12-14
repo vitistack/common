@@ -1070,6 +1070,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: message
       type:
         scalar: string
+    - name: osVersion
+      type:
+        scalar: string
     - name: phase
       type:
         scalar: string
@@ -1079,6 +1082,9 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: upgrade
       type:
         namedType: com.github.vitistack.common.pkg.v1alpha1.KubernetesClusterUpgradeStatus
+    - name: version
+      type:
+        scalar: string
     - name: workers
       type:
         scalar: numeric

@@ -333,6 +333,10 @@ spec:
                 type: array
               message:
                 type: string
+              osVersion:
+                description: OSVersion is the lowest observed OS version on the control
+                  plane
+                type: string
               phase:
                 description: Phase is one of Provisioning, Running, Deleting, Failed,
                   Updating.
@@ -749,6 +753,10 @@ spec:
                 - machine
                 - talosVersion
                 type: object
+              version:
+                description: Version is the lowest observed Kubernetes version on
+                  the control plane
+                type: string
               workers:
                 type: integer
             type: object

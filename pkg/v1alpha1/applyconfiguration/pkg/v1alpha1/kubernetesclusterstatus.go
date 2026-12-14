@@ -9,6 +9,10 @@ package v1alpha1
 // It contains the current state, phase, and conditions of the cluster.
 type KubernetesClusterStatusApplyConfiguration struct {
 	State *KubernetesClusterClusterStateApplyConfiguration `json:"state,omitempty"`
+	// Version is the lowest observed Kubernetes version on the control plane
+	Version *string `json:"version,omitempty"`
+	// OSVersion is the lowest observed OS version on the control plane
+	OSVersion *string `json:"osVersion,omitempty"`
 	// Phase is one of Provisioning, Running, Deleting, Failed, Updating.
 	Phase   *string `json:"phase,omitempty"`
 	Message *string `json:"message,omitempty"`
@@ -30,6 +34,22 @@ func KubernetesClusterStatus() *KubernetesClusterStatusApplyConfiguration {
 // If called multiple times, the State field is set to the value of the last call.
 func (b *KubernetesClusterStatusApplyConfiguration) WithState(value *KubernetesClusterClusterStateApplyConfiguration) *KubernetesClusterStatusApplyConfiguration {
 	b.State = value
+	return b
+}
+
+// WithVersion sets the Version field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Version field is set to the value of the last call.
+func (b *KubernetesClusterStatusApplyConfiguration) WithVersion(value string) *KubernetesClusterStatusApplyConfiguration {
+	b.Version = &value
+	return b
+}
+
+// WithOSVersion sets the OSVersion field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the OSVersion field is set to the value of the last call.
+func (b *KubernetesClusterStatusApplyConfiguration) WithOSVersion(value string) *KubernetesClusterStatusApplyConfiguration {
+	b.OSVersion = &value
 	return b
 }
 

@@ -174,6 +174,12 @@ type KubernetesClusterAutoscalingSpec struct {
 type KubernetesClusterStatus struct {
 	// +optional
 	State KubernetesClusterClusterState `json:"state,omitzero"`
+	// Version is the lowest observed Kubernetes version on the control plane
+	// +optional
+	Version string `json:"version"`
+	// OSVersion is the lowest observed OS version on the control plane
+	// +optional
+	OSVersion string `json:"osVersion"`
 	// Phase is one of Provisioning, Running, Deleting, Failed, Updating.
 	// +optional
 	Phase   string `json:"phase,omitempty"`
