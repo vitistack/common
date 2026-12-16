@@ -1,0 +1,12 @@
+machine:
+  kubelet:
+    extraConfig:
+      registerWithTaints:      # the pool's taints from the KubernetesCluster, if it has any
+        - key: <key>
+          value: <value>
+          effect: <effect>
+  install:
+    extraKernelArgs:
+      - net.ifnames=0          # on some older clusters
+  network:
+    hostname: <machine name>   # older clusters: instead of the HostnameConfig document

@@ -1,0 +1,37 @@
+machine:
+  install:
+    disk: /dev/vda
+    image: factory.sky.nhn.no/nocloud-installer/060a945412986c731a206fa0dd0b736e1363e94a38c1f3eb62dc38e63933ba8e:v1.13.12   # from the Secret's install_image
+    extraKernelArgs:
+      - ip=100.64.17.19::100.64.17.1:255.255.255.0::enp1s0:none      # static IP
+  network:                                                           # static IP
+    interfaces:
+      - interface: enp1s0
+        addresses:
+          - 100.64.17.19/24
+        routes:
+          - network: 0.0.0.0/0
+            gateway: 100.64.17.1
+  nodeAnnotations:
+    vitistack.io/az: az1
+    vitistack.io/clusterid: t-ais-999-t51p
+    vitistack.io/clustername: t-ais-999
+    vitistack.io/clusterproject: simple-project
+    vitistack.io/clusterworkspace: vitistack-container-tze4
+    vitistack.io/country: "no"
+    vitistack.io/environment: test
+    vitistack.io/infrastructure: prod
+    vitistack.io/kubernetes-endpoint-addr: https://10.204.150.21:6443
+    vitistack.io/kubernetesprovider: talos
+    vitistack.io/machineclass: best-effort-medium
+    vitistack.io/machineid: t-ais-999-t51p-wrk0
+    vitistack.io/machineinfrastructure: prod
+    vitistack.io/machineprovider: kubevirt
+    vitistack.io/nodepool: workers1      # workers only; control planes get the other 16
+    vitistack.io/region: west
+    vitistack.io/vmprovider: kubevirt
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+hostname: t-ais-999-t51p-wrk0            # the Machine's name
+auto: "off"                              # template default: stable

@@ -1,0 +1,10 @@
+machine:
+  certSANs:
+    - 10.204.150.21          # the cluster's API endpoint (VIP); both roles
+  install:
+    # disk: /dev/sda         # removed from the template: set per node
+    # image: ...             # removed from the template: set per node
+cluster:
+  apiServer:
+    certSANs:
+      - 10.204.150.21        # control plane only
