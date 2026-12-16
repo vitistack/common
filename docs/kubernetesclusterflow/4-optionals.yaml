@@ -5,8 +5,12 @@ machine:
         - key: <key>
           value: <value>
           effect: <effect>
-  install:
-    extraKernelArgs:
-      - net.ifnames=0          # on some older clusters
+  # net.ifnames=0 is not set here. The talos-operator only adds it to
+  # install.extraKernelArgs when TALOS_PREDICTABLE_NETWORK_NAMES is false
+  # (it is true on pbg, ptr1 and pos1), and with install.grubUseUKICmdline: true,
+  # which all clusters have, install.extraKernelArgs are ignored anyway.
+  # It comes from the Image Factory's nocloud image: its kernel command line has
+  # net.ifnames=0 for every schematic (NIC eth0, 1632 of 1654 nodes). The metal
+  # image's has not (NIC enp1s0: 22 nodes in 4 clusters booted metal).
   network:
     hostname: <machine name>   # older clusters: instead of the HostnameConfig document
