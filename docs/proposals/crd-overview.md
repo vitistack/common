@@ -43,6 +43,11 @@ Each CRD has an example in [examples/](examples/) (`<kind>.md`, lower case): a f
 | `BareMetalMachineParameters` | `baremetal.vitistack.io` | Namespace or cluster (open) | No | Platform admin | — (read only) | Future |
 | `NetworkNamespace` | `vitistack.io` | Namespace | Yes | Existing; unchanged | Existing | Referenced only |
 
+Where the types are defined:
+
+- **Generic kinds** (Generic = Yes, group `vitistack.io`) are defined in `common`, with the contracts other operators implement.
+- **Provider-specific kinds** are defined and shipped (Go types, CRD manifests, conversion webhooks, Helm chart) by the operator that implements them: `talos.vitistack.io` by talos-operator, `kubevirt.vitistack.io` by kubevirt-operator, `baremetal.vitistack.io` by the bare-metal provider. Generic resources reference them only through typed references (`parametersRef`, `templateRef`, `bootstrap.configRef`), so `common` never imports them.
+
 ## 3. Relations
 
 ```mermaid
@@ -214,13 +219,13 @@ Not owned by anything: classes, registrations, templates, provider parameters, s
 
 ### 4.8 `TalosClusterConfig`
 
-- **Purpose:** Talos provider parameters: cluster-wide Talos settings, required system extensions, cluster add-ons (CNI, CSI, manifests). Replaces operator environment variables and the global tenant ConfigMap ([migration-talos.md](migration-talos.md) §2).
+- **Purpose:** Talos provider parameters: cluster-wide Talos settings, required system extensions, cluster add-ons (CNI, CSI, manifests). Replaces operator environment variables and the global tenant ConfigMap ([migration-talos.md](migration-talos.md) §2). Typed intent (network, OIDC, PodSecurity, audit policy, add-ons), rendered per Talos version by the OS provider (§6.8); `configPatches` are bound to OS versions. Defined in talos-operator.
 - **Spec:** platform admin (referenced by the class) or user (per-cluster override). **Status:** none.
 - **Watched by:** cluster provider, OS provider.
 
 ### 4.9 `TalosMachineConfigTemplate` (§6.2)
 
-- **Purpose:** Talos machine configuration for a control plane or pool: image (`platform`, `addons`, `extraKernelArgs`), install, kernel, kubelet, registries, time, `configPatches`. No version.
+- **Purpose:** Talos machine configuration for a control plane or pool: image (`platform`, `addons`, `extraKernelArgs`), install, network (links selected by alias), kernel, kubelet, registries, time, version-bound `configPatches`. No version. Typed intent, rendered per Talos version (§6.8). Defined in talos-operator.
 - **Spec:** platform admin (class defaults) or user (overrides). **Status:** none.
 - **Read by:** cluster provider and NodePool controller when creating `TalosMachineConfig` objects; changes to its `generation` roll out (§6.1).
 

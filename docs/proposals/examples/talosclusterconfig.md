@@ -4,12 +4,15 @@
 |---|---|
 | **API** | `talos.vitistack.io/v1alpha3` |
 | **Scope** | Namespace |
+| **Defined in** | talos-operator (not `common`; see [crd-overview.md](../crd-overview.md) §2) |
 | **Spec written by** | Platform admin (class default) or user (per-cluster override) |
 | **Status written by** | — (no status) |
 | **Read by** | Cluster provider, OS provider (watched) |
-| **Proposal** | [Main proposal](../kubernetes-native-cluster-machine-api.md) §4.1; [migration-talos.md](../migration-talos.md) §2 |
+| **Proposal** | [Main proposal](../kubernetes-native-cluster-machine-api.md) §4.1, §6.8; [migration-talos.md](../migration-talos.md) §2 |
 
 Talos cluster-wide parameters. Replaces talos-operator's environment variables and the global tenant ConfigMap.
+
+The fields are intent, not Talos YAML. The OS provider renders each field for the cluster's `osVersion` (main proposal §6.8): OIDC, for example, becomes `cluster.apiServer.extraArgs` up to Talos 1.13 and a `KubeAPIServerConfig` document from 1.14. Today's tenant ConfigMap is a raw patch in the pre-1.14 form, so it is wrong for clusters on 1.14; typed fields avoid that.
 
 ## Full specification
 
@@ -23,7 +26,7 @@ spec:
   endpoint:
     # How the control-plane endpoint is provided: networkconfiguration | talosvip | custom | none.
     mode: networkconfiguration
-    # talosvip only: interface for the Layer 2 VIP.
+    # talosvip only: link alias for the Layer 2 VIP (an alias, never a kernel interface name).
     vipLink: net0
     # custom only: endpoint addresses.
     customAddresses: []
@@ -36,18 +39,56 @@ spec:
     - siderolabs/trident-iscsi-tools
     - siderolabs/util-linux-tools
     - siderolabs/nfs-utils
-  # Use predictable network interface names on all nodes.
+  # Kernel interface naming. Only affects the image's kernel arguments: the nocloud image boots with
+  # net.ifnames=0 (eth0), the metal image without (enp1s0, eno1, ...). Rendered configs never refer to
+  # kernel names (links are selected by alias, see TalosMachineConfigTemplate network.links), so this
+  # changes nothing in the configuration.
   predictableNetworkNames: true
+  # Cluster network.
+  network:
+    podSubnets: [100.124.0.0/16]
+    serviceSubnets: [100.120.0.0/16]
+    # DNS servers and time servers for every node.
+    nameservers: [10.246.196.76, 10.245.248.76]
+    timeServers: [ntp.nhn.no]
+    # Talos host DNS cache, and forwarding of kube-dns queries to it.
+    hostDNS: { enabled: true, forwardKubeDNSToHost: true }
+    # kube-proxy; disabled when the CNI replaces it.
+    kubeProxy: { enabled: false }
+    # Talos cluster discovery.
+    discovery: { enabled: false }
   # Cluster-level add-ons installed into the workload cluster.
   addons:
-    # CNI: flannel | cilium | none (installed separately).
-    cni: cilium
-    # Extra manifests applied by Talos at bootstrap (inline or by URL).
+    # CNI: flannel | cilium | custom (manifests below) | none (installed separately).
+    cni: custom
+    cniManifests:
+      - https://helsegitlab.nhn.no/ossplattformen/bootstrap/-/raw/main/cni/cilium/cilium-vxlan-1-18-9.yaml
+    # Manifests applied by Talos once, at bootstrap (inline or by URL). Later changes don't reach
+    # running clusters; manage those with GitOps.
     manifests:
       - name: metrics-server
         url: https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+      # Credentials as references, never inline: rendered into the bootstrap manifests by the OS provider.
+      - name: devops-deploy-token-bootstrap
+        secretRef: { name: devops-deploy-token-bootstrap }
   # Kubernetes control-plane component settings.
   apiServer:
+    oidc:
+      issuerURL: https://auth.ror.nhn.no
+      clientID: clusterauth
+      usernameClaim: email
+      usernamePrefix: "sso:"
+      groupsClaim: groups
+      groupsPrefix: "sso:"
+      signingAlgs: [RS512]
+      # {{ .ClusterID }} is filled in per cluster.
+      requiredClaims: { clusterID: "{{ .ClusterID }}" }
+    podSecurity:
+      # Added to Talos' default exemption (kube-system).
+      exemptNamespaces: [argocd, falco]
+    # Audit policy as a Kubernetes object; replaces Talos' default policy.
+    auditPolicy:
+      configMapRef: { name: audit-policy, key: policy.yaml }
     extraArgs: { audit-log-maxage: "30" }
     certSANs: [prod-a.example.internal]
   controllerManager:
@@ -56,11 +97,15 @@ spec:
     extraArgs: {}
   etcd:
     extraArgs: {}
-  # Raw Talos patches applied to every machine's config before the template's configPatches.
+  # Escape hatch: raw Talos patches applied to every machine's config before the template's
+  # configPatches. Talos moves settings between documents across versions, so each patch declares
+  # the osVersions it is written for; it is applied only there and validated against that version.
   configPatches:
-    - |
-      cluster:
-        discovery: { enabled: true }
+    - osVersions: ">=1.12.0 <1.14.0"
+      patch: |
+        machine:
+          features:
+            diskQuotaSupport: true
   # Mark a cluster Failed if no Machine is running after this long; 0 disables.
   provisionFailureTimeout: 15m
 ```
@@ -77,3 +122,18 @@ metadata:
   namespace: platform
 spec: {}
 ```
+
+## Merge with the machine template
+
+For each machine the OS provider combines, in this order (later wins):
+
+| # | Source | Notes |
+|---|---|---|
+| 1 | Talos defaults for the machine's `osVersion` | Generated, never stored |
+| 2 | `TalosClusterConfig` typed fields | This object |
+| 3 | `TalosMachineConfigTemplate` typed fields | Pool or control plane |
+| 4 | Per-machine values | Hostname, addresses, link selection, install disk, endpoint, node annotations and taints |
+| 5 | `TalosClusterConfig.configPatches` matching the `osVersion` | |
+| 6 | `TalosMachineConfigTemplate.configPatches` matching the `osVersion` | |
+
+Per field: scalars are replaced; maps (`extraArgs`, labels) merge by key; lists either replace (`cniManifests`, audit policy) or add (`podSecurity.exemptNamespaces`, `requiredExtensions`), as documented on each field.

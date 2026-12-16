@@ -4,11 +4,12 @@
 |---|---|
 | **API** | `talos.vitistack.io/v1alpha3` |
 | **Scope** | Namespace |
+| **Defined in** | talos-operator (not `common`; see [crd-overview.md](../crd-overview.md) §2) |
 | **Spec written by** | Owner of the Machine (NodePool controller or cluster provider); never users |
 | **Status written by** | OS provider (talos-operator) |
 | **Owner** | Its `Machine` |
 | **Owns** | `<machine>-bootstrap` Secret |
-| **Proposal** | [Main proposal](../kubernetes-native-cluster-machine-api.md) §6.2–§6.4 |
+| **Proposal** | [Main proposal](../kubernetes-native-cluster-machine-api.md) §6.2–§6.4, §6.8 |
 
 The Talos configuration of one Machine. Created from a `TalosMachineConfigTemplate`; updated in place for `InPlace` rollouts. The machine provider reads only its status.
 
@@ -47,8 +48,11 @@ spec:
     factory: factory.talos.dev
     platform: nocloud
     addons: [siderolabs/nonfree-kmod-nvidia-production, siderolabs/nvidia-container-toolkit-production]
-    extraKernelArgs: [net.ifnames=1]
+    extraKernelArgs: [console=ttyS1,115200]
   install: { diskSelector: { size: ">= 100GB", type: ssd }, wipe: false }
+  network:
+    links:
+      - { alias: net0, select: { mac: primary }, addressing: static, mtu: 1500 }
   kernel: { modules: [{ name: nvidia }, { name: nvidia_uvm }] }
   kubelet: { nodeLabels: { nvidia.com/gpu.present: "true" } }
   registries: { mirrors: { docker.io: { endpoints: ["https://registry.internal/v2/docker.io"] } } }
@@ -71,14 +75,19 @@ status:
   renderedHash: sha256:3f1c…
   appliedHash: sha256:3f1c…
   # Talos-specific ----------------------------------------------------------
+  # Talos config contract the config was rendered for (§6.8): decides which settings are separate
+  # documents and which are v1alpha1 fields.
+  renderedContract: v1.13
   # Image Factory schematic for addons (including required extensions) and extraKernelArgs.
   schematicID: 9a3c…
   # Extensions the node reports as installed.
   addons: [siderolabs/iscsi-tools, siderolabs/nonfree-kmod-nvidia-production, siderolabs/nvidia-container-toolkit-production, siderolabs/qemu-guest-agent]
   conditions:
-    # Accepted=False reason: UnsupportedVersion (§10.5).
+    # Accepted=False reasons: UnsupportedVersion (§10.5), InvalidConfigPatch (a configPatch matching
+    # the osVersion doesn't validate for it, §6.8).
     - { type: Accepted,            status: "True",  reason: Accepted }
-    - { type: Rendered,            status: "True",  reason: Rendered }
+    # Rendered=False reason: VerificationFailed (a typed field doesn't read back from the rendered config, §6.8).
+    - { type: Rendered,            status: "True",  reason: Verified }
     - { type: Applied,             status: "True",  reason: HashesMatch }
     - { type: RequiresReplacement, status: "False", reason: InPlaceSupported }
 ```

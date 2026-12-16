@@ -456,10 +456,13 @@ spec:
           - siderolabs/util-linux-tools
           - siderolabs/nonfree-kmod-nvidia-production
           - siderolabs/nvidia-container-toolkit-production
-        extraKernelArgs: [net.ifnames=1]
+        extraKernelArgs: [console=ttyS1,115200]   # baked into the image; config kernel args are ignored with UKI boot
       install:
         diskSelector: { size: ">= 100GB", type: ssd }
         wipe: false
+      network:
+        links:                               # selected by alias, never by kernel name (eth0, enp1s0, eno1)
+          - { alias: net0, select: { mac: primary }, addressing: static, mtu: 1500 }
       kernel:
         modules: [{ name: nvidia }, { name: nvidia_uvm }, { name: nvidia_drm }, { name: nvidia_modeset }]
         sysctls: { net.core.bpf_jit_harden: "1" }
@@ -474,16 +477,18 @@ spec:
       time:
         servers: [ntp1.internal, ntp2.internal]
       configPatches:                         # escape hatch: raw Talos patches, applied last
-        - |
-          machine:
-            features:
-              hostDNS: { enabled: true, forwardKubeDNSToHost: true }
+        - osVersions: ">=1.12.0 <1.14.0"      # only for these versions; validated against them (§6.8)
+          patch: |
+            machine:
+              features:
+                hostDNS: { enabled: true, forwardKubeDNSToHost: true }
 ```
 
 - No `status` and no controller: it is only read when a Machine is created.
 - No version. The Talos version comes from `osVersion` on the cluster or pool (§10.1), so upgrades never edit templates and one template serves every version.
 - `addons` are Talos system extensions. Talos can't install them at runtime, so the OS provider turns `osVersion`, `platform`, `addons` and `extraKernelArgs` into an Image Factory schematic and uses the resulting image. Extensions the cluster requires (`TalosClusterConfig`) are added by the OS provider.
-- Typed fields (`kernel`, `kubelet`, `registries`, `time`) cover common needs and are validated by the CRD; `configPatches` covers everything else.
+- Typed fields (`network`, `kernel`, `kubelet`, `registries`, `time`) cover common needs and are validated by the CRD; `configPatches` covers everything else. Typed fields are intent: the OS provider renders them for the machine's `osVersion` (§6.8). Each `configPatches` entry declares the `osVersions` it is written for.
+- `network.links` select the NIC by alias (MAC, driver or PCI path), never by kernel name: the name depends on the image (nocloud boots with `net.ifnames=0`) and on the hardware. Addresses and routes come from the machine's network configuration and are rendered into the machine config, so the node doesn't depend on cloud-init data for its network.
 - Cluster-level add-ons (CNI, CSI, manifests) belong in `TalosClusterConfig`, not here.
 - Per-machine fields (`clusterName`, `machineName`, `role`, `version`, `osVersion`, `secretsRef`) are not in the template; the creator of the Machine fills them in.
 
@@ -507,8 +512,9 @@ spec:                                        # written by the Machine's owner (N
     { group: talos.vitistack.io, kind: TalosMachineConfigTemplate, name: gpu, namespace: tenant-a }
   secretsRef: { name: prod-a-talos-secrets } # cluster secrets bundle (§7); read only by the OS provider
   # copied from the template; changing image.addons = in-place Talos upgrade to a new schematic
-  image: { factory: factory.talos.dev, platform: nocloud, addons: [ … ], extraKernelArgs: [net.ifnames=1] }
+  image: { factory: factory.talos.dev, platform: nocloud, addons: [ … ], extraKernelArgs: [console=ttyS1,115200] }
   install: { diskSelector: { size: ">= 100GB", type: ssd }, wipe: false }   # matched against Machine.status.hardware.disks
+  network: { links: [ … ] }                  # MACs matched against Machine.status.hardware.interfaces
   kernel: { … }
   kubelet: { … }
   registries: { … }
@@ -525,8 +531,9 @@ status:
   lifecycle: { initial: preBoot, updates: inPlace }
   renderedHash: sha256:3f1c…
   appliedHash: sha256:3f1c…                  # reported by the node over the Talos API
+  renderedContract: v1.13                    # Talos config form rendered for (§6.8)
   conditions:
-    - { type: Rendered,            status: "True" }
+    - { type: Rendered,            status: "True" }   # includes the read-back check (§6.8)
     - { type: Applied,             status: "True" }
     - { type: RequiresReplacement, status: "False" }
 ```
@@ -615,6 +622,34 @@ The contract is the same either way: the OS provider sets `renderedHash`, the no
 | External providers | Awkward | Natural |
 | Tooling | One type to understand | Reads the agreed fields generically |
 | Fits when | The set of OSes is small and owned by vitistack | The set of OSes is open-ended |
+
+### 6.8 Rendering across OS versions
+
+One template serves every OS version (§10.1), so the OS provider must translate the same intent into whatever form each version expects.
+
+**Why this matters for Talos.** Talos moves settings out of its single `v1alpha1` document into separate documents, one area per release, without versioning or converting the schema (every document stays `apiVersion: v1alpha1`):
+
+| Talos | Moved into separate documents | Contract switch in the Talos library |
+|---|---|---|
+| 1.12 | Network: links, aliases, resolvers, time sync, hostname, DHCP | `MultidocNetworkConfigSupported` |
+| 1.13 | KubeSpan | `KubeSpanMultidocConfig` |
+| 1.14 | Kubernetes (kubelet, node labels and taints, API server, controller manager, scheduler, proxy, admission, audit, CNI, CoreDNS), HostDNS, sysctls, kernel modules | `MultidocKubernetesConfigSupported`, … |
+
+A config may not have both forms: each new document rejects the old field (e.g. `KubeletConfig`: "kubelet config is already set in v1alpha1 config"). A raw patch written for one form therefore breaks the other. Today's tenant ConfigMap is in the pre-1.14 form, so it is wrong for the clusters already on 1.14.
+
+**Rules for the OS provider:**
+
+| Rule | How |
+|---|---|
+| Typed fields are intent | Each field has one writer that knows every place it can live and picks one from the contract's switches, never from version comparisons |
+| Generate per version | The base config is generated for the machine's `osVersion` (Talos version contract) with the cluster's stored secrets bundle |
+| Verify by reading back | After rendering, every typed field is read back through the version-independent accessors of the Talos library (`config.Provider`, which looks in the new document first and falls back to the old field). A mismatch sets `Rendered=False, reason=VerificationFailed` |
+| Patches are version-bound | A `configPatches` entry applies only to the `osVersions` it declares and is validated against each of them; a matching patch that doesn't validate sets `Accepted=False, reason=InvalidConfigPatch` |
+| Library version | The OS provider can render only versions its Talos library knows (generation is backwards compatible only). An `osVersion` newer than that is `Accepted=False, reason=UnsupportedVersion` (§10.5) |
+| Record the form | `status.renderedContract` shows the form a config was rendered for |
+| Re-render on upgrade | An OS upgrade re-renders with the new contract, so nodes move to the new form instead of keeping the form they were created with |
+
+**Testing.** CI renders every typed field for every supported OS version and checks the read-back. When the Talos library is upgraded, a field that moved fails the build until its writer has a branch for the new contract, instead of being silently dropped on a cluster.
 
 ## 7. Secrets
 
@@ -729,6 +764,8 @@ Progress is visible without extra tooling: `updatedReplicas` on the NodePool and
 | Workers are never newer than the control plane, and at most three minor versions older (Kubernetes skew policy) | CEL on NodePool where possible; otherwise `Accepted=False, reason=VersionSkew` on the pool and no rollout |
 | `KubernetesCluster.spec.version` is never lowered (control plane downgrades are unsupported) | CEL transition rule |
 | The OS version must exist, support the Kubernetes version (e.g. the Talos support matrix) and be a supported upgrade or downgrade path | OS provider sets `Accepted=False, reason=UnsupportedVersion` on the OS config object; the owner stops rolling and reports it |
+| The OS provider must be able to render the OS version (Talos: its Talos library knows the version contract, §6.8) | `Accepted=False, reason=UnsupportedVersion`, as above |
+| Raw config patches must be valid for the OS version they apply to | `Accepted=False, reason=InvalidConfigPatch` on the OS config object (§6.8) |
 | One change at a time per Machine | When both versions change, the owner applies the OS upgrade first, then Kubernetes; each step waits for `NodeHealthy=True` |
 
 ## 11. Trade-offs
@@ -778,3 +815,5 @@ This model is close to Cluster API's, plus a class layer in the style of Gateway
 | 10 | Are facts discovered inside the guest needed, beyond what machine providers report (including physical-host inspection)? |
 | 11 | Pull-based configuration for non-Talos OSes: build an agent, or reuse an existing one (e.g. an Ansible/Salt runner)? |
 | 12 | ~~Should the OS version be a generic field?~~ Decided: `osVersion` on the cluster, pinnable per pool (§10.1) |
+| 13 | Should OS config templates and parameters (`TalosMachineConfigTemplate`, `TalosClusterConfig`) report per OS version whether they render, or is validation on each OS config object (§6.8) enough? |
+| 14 | ~~Where are OS-specific CRDs defined?~~ Decided: by their OS provider (talos-operator for `talos.vitistack.io`); `common` holds the generic types and contracts ([crd-overview.md](crd-overview.md) §2) |
