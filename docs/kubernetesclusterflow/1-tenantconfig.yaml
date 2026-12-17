@@ -1,0 +1,80 @@
+machine:
+  kubelet:
+    extraArgs:
+      rotate-server-certificates: "true"        # default: not set
+cluster:
+  network:
+    cni:
+      name: custom                              # default: flannel
+      urls:
+        - https://helsegitlab.nhn.no/ossplattformen/bootstrap/-/raw/main/cni/cilium/cilium-vxlan-1-18-9.yaml
+    podSubnets:                                 # default: [10.244.0.0/16]
+      - 100.124.0.0/16
+      - 2001:db8:124::/56
+    serviceSubnets:                             # default: [10.96.0.0/12]
+      - 100.120.0.0/16
+      - 2001:db8:120::/112
+  apiServer:
+    extraArgs:                                  # default: none
+      oidc-client-id: clusterauth
+      oidc-groups-claim: groups
+      oidc-groups-prefix: "sso:"
+      oidc-issuer-url: https://auth.ror.nhn.no
+      oidc-required-claim: clusterID=#CLUSTERID#
+      oidc-signing-algs: RS512
+      oidc-username-claim: email
+      oidc-username-prefix: "sso:"
+    admissionControl:
+      - name: PodSecurity
+        configuration:
+          exemptions:
+            namespaces:                         # default: [kube-system]; merged, so the result is:
+              - kube-system
+              - argocd
+              - falco
+    auditPolicy:                                # default: rules: [{level: Metadata}]
+      omitStages: [RequestReceived]             # default: not set
+      rules: [...]                              # 20 rules replace the default single Metadata rule
+  proxy:
+    disabled: true                              # default: false (kube-proxy runs)
+  discovery:
+    enabled: false                              # default: true
+  extraManifests:                               # default: none
+    - https://helsegitlab.nhn.no/ossplattformen/clusterbootstrap/-/raw/master/kubelet-serving-cert-approver/standalone-install.yaml
+    - https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+    - https://helsegitlab.nhn.no/ossplattformen/bootstrap/-/raw/main/guestCluster/nhn-container-admin.yaml
+    - https://helsegitlab.nhn.no/ossplattformen/clusterbootstrap/-/raw/master/manifests/argocdinstaller.yaml
+    - https://helsegitlab.nhn.no/ossplattformen/clusterbootstrap/-/raw/master/manifests/argocdtemplated.yaml
+    - https://helsegitlab.nhn.no/ossplattformen/clusterbootstrap/-/raw/master/manifests/toolinginstaller.yaml
+  inlineManifests:                              # default: none; contents left out (they hold tokens)
+    - name: argocd-repo-creds-helsegitlab-networkpolicies
+    - name: argocd-repo-creds-helsegitlab-oss
+    - name: devops-deploy-token-bootstrap
+    - name: slack-secret-bootstrap
+    - name: splunk-secret-bootstrap
+    - name: trivy-secret-bootstrap
+---
+apiVersion: v1alpha1
+kind: ResolverConfig                            # default: none (nameservers from DHCP)
+nameservers:
+  - address: 10.246.196.76
+  - address: 10.245.248.76
+---
+apiVersion: v1alpha1
+kind: TimeSyncConfig                            # default: none (time.cloudflare.com)
+enabled: true
+bootTimeout: 2m0s
+ntp:
+  servers:
+    - ntp.nhn.no
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig                           # default: none
+name: net0
+selector:
+  match: "true"
+---
+apiVersion: v1alpha1
+kind: LinkConfig                                # default: none
+name: net0
+mtu: 1500
