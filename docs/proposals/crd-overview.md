@@ -233,7 +233,7 @@ Not owned by anything: classes, registrations, templates, provider parameters, s
 
 - **Purpose:** the OS configuration of one Machine.
 - **Spec:** owner of the Machine. Copy of the template's `spec.template.spec` plus `clusterName`, `machineName`, `role`, `version`, `osVersion`, `templateRef`, `secretsRef`. Updated in place for `InPlace` rollouts.
-- **Status:** OS provider. Generic contract: `ready`, `dataSecretName`, `dataFormat`, `image`, `lifecycle`, `renderedHash`, `appliedHash`, conditions (`RequiresReplacement`, `Accepted`). Talos-specific: `schematicID`, `addons`.
+- **Status:** OS provider. Generic contract: `dataSecretName`, `dataFormat`, `image`, `lifecycle`, `renderedHash`, `appliedHash` (values), and the conditions other controllers gate on: `Accepted`, `Rendered`, `BootstrapReady`, `Applied`, `RequiresReplacement`. Talos-specific: `schematicID`, `addons`.
 - **Owns:** `<machine>-bootstrap` Secret.
 - **Read by:** machine provider (status only, through `Machine.spec.bootstrap.configRef`).
 

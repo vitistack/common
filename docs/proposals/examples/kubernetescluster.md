@@ -113,11 +113,19 @@ status:
       - { name: gpu,     nodePool: prod-a-gpu,     replicas: 6, readyReplicas: 6, scalingMode: Autoscaled, minReplicas: 1, maxReplicas: 10 }
       - { name: batch,   nodePool: batch-team-x,   replicas: 2, readyReplicas: 2, scalingMode: Standalone }
   conditions:
-    - { type: Accepted,          status: "True", reason: Accepted }
-    - { type: EndpointReady,     status: "True", reason: EndpointReady }
-    - { type: ControlPlaneReady, status: "True", reason: AllReplicasReady }
-    - { type: Upgrading,         status: "False", reason: UpToDate }
-    - { type: Ready,             status: "True", reason: Ready }
+    # The gates (main proposal §9, §4.2.1); everything else in status is for display.
+    - { type: Accepted,             status: "True",  reason: Accepted }
+    - { type: SecretsReady,         status: "True",  reason: Generated }
+    - { type: EndpointReady,        status: "True",  reason: EndpointReady }
+    - { type: EtcdMembersFound,     status: "True",  reason: MembersReported }
+    - { type: EtcdBootstrapped,     status: "True",  reason: Bootstrapped, message: "on prod-a-cp-1" }
+    - { type: APIServerReachable,   status: "True",  reason: Reachable }
+    - { type: KubeconfigReady,      status: "True",  reason: Stored }
+    - { type: EtcdHealthy,          status: "True",  reason: Quorum }
+    - { type: ControlPlaneReady,    status: "True",  reason: AllNodesHealthy }
+    - { type: ControlPlaneUpgraded, status: "True",  reason: AllAtDesiredVersion }
+    - { type: Upgrading,            status: "False", reason: UpToDate }
+    - { type: Ready,                status: "True",  reason: Ready }
 ```
 
 ## Minimal

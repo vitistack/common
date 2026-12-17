@@ -175,18 +175,57 @@ status:
       - { name: gpu,       nodePool: prod-a-gpu,     replicas: 6, readyReplicas: 6, scalingMode: Autoscaled, minReplicas: 1, maxReplicas: 10 }
       - { name: batch,     nodePool: batch-team-x,   replicas: 2, readyReplicas: 2, scalingMode: Standalone }
   conditions:
-    - { type: Accepted,          status: "True" }
-    - { type: EndpointReady,     status: "True" }
-    - { type: ControlPlaneReady, status: "True" }
-    - { type: Upgrading,         status: "False" }
-    - { type: Ready,             status: "True" }
+    - { type: Accepted,           status: "True" }
+    - { type: SecretsReady,       status: "True" }   # cluster secrets generated (§4.2.1)
+    - { type: EndpointReady,      status: "True" }
+    - { type: EtcdMembersFound,   status: "True" }   # etcd exists on some control plane (§4.2.1)
+    - { type: EtcdBootstrapped,   status: "True" }   # bootstrap done once (§4.2.1)
+    - { type: APIServerReachable, status: "True" }
+    - { type: KubeconfigReady,    status: "True" }
+    - { type: EtcdHealthy,        status: "True" }   # quorum
+    - { type: ControlPlaneReady,  status: "True" }
+    - { type: ControlPlaneUpgraded, status: "True" } # all control planes run spec.version and spec.osVersion (§10.5)
+    - { type: Upgrading,          status: "False" }
+    - { type: Ready,              status: "True" }
 ```
 
 Notes:
 
 - **No `phase`.** Kubernetes API conventions prefer conditions. Use a `Ready` printer column for `kubectl get`.
+- **Conditions are the gates (§9).** `status.endpoint`, `readyReplicas`, `version` and `osVersion` are values for display and for the cluster provider to compute its conditions from; other controllers act only on conditions. `ControlPlaneReady` is computed from `EtcdHealthy` and `NodeHealthy` on every control-plane Machine, not from the replica counts.
 - **Worker pools** are either declared inline in `spec.workers.pools` (generated NodePools, §4.4) or created as standalone `NodePool` objects (§4.3). Both can be used in the same cluster.
 - **Two status writers.** The cluster provider owns `status` except `status.workers`, which the topology controller owns. Both use server-side apply with their own field manager.
+
+#### 4.2.1 Control-plane bootstrap
+
+The cluster provider brings up the control plane. Every step proceeds only on conditions (§9), and each condition has one writer. For Talos:
+
+| # | Step | Done by | Proceeds when | Sets |
+|---|---|---|---|---|
+| 1 | Generate the cluster secrets (Talos secrets bundle, talosconfig) → `<cluster>-talos-secrets`, `<cluster>-ca` (§7) | Cluster provider | Cluster `Accepted=True` | Cluster `SecretsReady` |
+| 2 | Provide the endpoint, as `TalosClusterConfig.spec.endpoint.mode` says (`ControlPlaneVirtualSharedIP`, Talos VIP or custom) | Cluster provider; nam or static-ip-operator for the VIP | `SecretsReady=True` | Cluster `EndpointReady`; `status.endpoint` holds the value |
+| 3 | Create the control-plane Machines and their `TalosMachineConfig` objects, all with role `controlplane` (Talos' legacy `init` type is not used) | Cluster provider | `EndpointReady=True` | – |
+| 4 | Render the configs, including endpoint and PKI | OS provider | Cluster `SecretsReady=True` and `EndpointReady=True`; config `Accepted=True` | Config `Rendered`, `BootstrapReady` (mirrored on the Machine) |
+| 5 | Boot | Machine provider | Machine `BootstrapReady=True` | Machine `InfrastructureReady` |
+| 6 | The node applies its config; etcd waits for a bootstrap | OS provider | – | Config `Applied`; Machine `OSConfigured` |
+| 7 | Look for an existing etcd: ask every control plane for its etcd members | Cluster provider | At least one control-plane Machine with `OSConfigured=True` | Cluster `EtcdMembersFound` |
+| 8 | Call Talos `Bootstrap` on **one** control plane | Cluster provider | `EtcdBootstrapped` not True, `EtcdMembersFound=False`, and `OSConfigured=True` on the chosen Machine | Cluster `EtcdBootstrapped=True`, with the node in the message |
+| 9 | The other control planes join etcd through the endpoint | Talos | – | – |
+| 10 | Check the Kubernetes API on the endpoint | Cluster provider | `EtcdBootstrapped=True` | Cluster `APIServerReachable` |
+| 11 | Fetch the admin kubeconfig over the Talos API → `<cluster>-kubeconfig` | Cluster provider | `APIServerReachable=True` | Cluster `KubeconfigReady` |
+| 12 | Watch etcd quorum and the control-plane Nodes | Cluster provider | `KubeconfigReady=True` | Cluster `EtcdHealthy`; Machines `NodeHealthy` |
+| 13 | Control plane complete | Cluster provider | `EtcdHealthy=True` and `NodeHealthy=True` on every control-plane Machine | Cluster `ControlPlaneReady` |
+| 14 | Worker pools roll out | NodePool controller | Cluster `ControlPlaneReady=True` | – |
+
+Rules:
+
+- **Bootstrap exactly once.** A second bootstrap splits etcd. Step 8 needs both conditions: `EtcdBootstrapped` (the record of the call) and `EtcdMembersFound=False` (what the nodes report). If the status is lost or the cluster object recreated, the nodes still report their members and block a second call.
+- **The endpoint comes first.** Control-plane configs contain the endpoint, so nothing is rendered before `EndpointReady=True`.
+- **Timeouts.** If no control plane reaches `OSConfigured=True`, or the bootstrap fails, within `TalosClusterConfig.spec.provisionFailureTimeout`, the cluster provider sets `ControlPlaneReady=False` with a reason and records an Event. It never retries step 8 while `EtcdMembersFound=True`.
+- **Recovery** of a lost control plane from an etcd snapshot (Talos `Bootstrap` with recovery) is a one-off action (`MachineOperation`, §8), not part of reconciliation.
+- **Later control planes** (scale-up, replacement) skip steps 1–2 and 7–11: they render, boot and join, and count towards `ControlPlaneReady` through `NodeHealthy`.
+
+Today's talos-operator records the same progress as string flags in a Secret (`bootstrapped`, `first_controlplane_applied`, …); the import into these conditions is step 5 of [migration-talos.md](migration-talos.md).
 
 ### 4.3 `NodePool`
 
@@ -411,20 +450,27 @@ Rules:
 
 ### 6.2 Status fields every OS config object must expose
 
-Generic readers (the machine provider, tooling) read these fields without knowing the concrete type:
+Generic readers (the machine provider, tooling) read these fields without knowing the concrete type. Progress is decided only from the conditions (§9); the other fields are values to use once a condition allows it, or for display:
 
 | Field | Meaning |
 |---|---|
-| `status.ready` | Bootstrap step finished; the machine may boot |
 | `status.dataSecretName` | Secret with data to deliver before boot; empty when the OS is configured only after boot |
 | `status.dataFormat` | Format of that data (`nocloud`, `configDrive`, `ignition`, `kernelArgsURL`, …) |
 | `status.image` | Boot or installer image matching the desired OS version |
 | `status.lifecycle` | What this OS provider does for this machine (§6.4): `{ initial, updates }` |
-| `status.renderedHash` | Hash of the desired config |
-| `status.appliedHash` | Hash of what the node reports |
-| `status.conditions` | Details, including `RequiresReplacement` (§6.4) |
+| `status.renderedHash` | Hash of the desired config (informational) |
+| `status.appliedHash` | Hash of what the node reports (informational) |
+| `status.conditions` | The gates, below |
 
-The OS provider also sets `BootstrapReady` and `OSConfigured` on the Machine.
+| Condition | Meaning | Readers act on it |
+|---|---|---|
+| `Accepted` | The spec is valid for this OS provider: version supported (§10.5), patches valid for it (§6.8) | Owner of the Machine stops rolling when False |
+| `Rendered` | The desired config is rendered and verified (§6.8) | – |
+| `BootstrapReady` | Pre-boot data (if any) is written; the machine may boot. Replaces a `ready` field | Machine provider boots only when True |
+| `Applied` | The node runs the rendered config (`appliedHash` equals `renderedHash`, computed by the OS provider) | Owner of the Machine treats the Machine as updated only when True |
+| `RequiresReplacement` | The change can't be applied in place (§6.4) | Owner of the Machine replaces it |
+
+The OS provider mirrors `BootstrapReady` and `OSConfigured` (from `Applied` on the first configuration) on the Machine.
 
 The owner of the Machine creates the OS config object by copying the template's `spec.template.spec` and adding these spec fields, which every OS config kind must accept:
 
@@ -522,7 +568,6 @@ spec:                                        # written by the Machine's owner (N
   configPatches: [ … ]
 status:
   observedGeneration: 1
-  ready: true
   dataSecretName: prod-a-gpu-7f9c-x2k4-bootstrap
   dataFormat: nocloud
   schematicID: 9a3c…                         # Image Factory schematic for addons + extraKernelArgs
@@ -533,18 +578,20 @@ status:
   appliedHash: sha256:3f1c…                  # reported by the node over the Talos API
   renderedContract: v1.13                    # Talos config form rendered for (§6.8)
   conditions:
+    - { type: Accepted,            status: "True" }
     - { type: Rendered,            status: "True" }   # includes the read-back check (§6.8)
+    - { type: BootstrapReady,      status: "True" }   # the machine may boot
     - { type: Applied,             status: "True" }
     - { type: RequiresReplacement, status: "False" }
 ```
 
 - The Talos-specific `spec` is free-form for the OS provider; only the `status` fields above are part of the generic contract.
-- `renderedHash` covers the template `generation`, `spec` and the per-machine facts used (addresses, install disk), so any change is detected as drift between `renderedHash` and `appliedHash`.
+- `renderedHash` covers the template `generation`, `spec` and the per-machine facts used (addresses, install disk), so any change is detected as drift. The OS provider turns the comparison of `renderedHash` and `appliedHash` into the `Applied` condition; other controllers read only `Applied`.
 - Deleting the Machine garbage-collects the `TalosMachineConfig` and its bootstrap Secret through `ownerReferences`.
 
 ### 6.3 Rules
 
-- The machine provider boots only after `BootstrapReady=True`, using `status.image`, and `status.dataSecretName` in `status.dataFormat` when set. Ready with an empty `dataSecretName` means *boot without data* (configuration happens after boot).
+- The machine provider boots only after `BootstrapReady=True`, using `status.image`, and `status.dataSecretName` in `status.dataFormat` when set. `BootstrapReady=True` with an empty `dataSecretName` means *boot without data* (configuration happens after boot).
 - If the machine provider can't deliver `status.dataFormat`, it sets `InfrastructureReady=False, reason=UnsupportedBootstrapFormat` and doesn't boot.
 - **The boot image comes from the OS provider**, not from `Machine.spec`. One source of truth.
 - In-place updates happen in the OS config object. `Machine.spec` stays immutable.
@@ -690,6 +737,7 @@ They are auditable, RBAC-controlled and leave a record. To roll *every* machine 
 | Workload clusters | Cached client and informer per cluster; **watch Nodes** so readiness arrives as events |
 | Errors | Return the error so the rate-limited workqueue backs off; record a condition with reason and message |
 | Each pass | Read status → do one step → write status → return; idempotent and level-triggered |
+| Progress decisions | **Only from conditions**, on the controller's own object or the objects it depends on, and only when the condition's `observedGeneration` matches the object's `generation`. Each condition has one writer. Other status fields (counts, hashes, versions, references, addresses) are values to use once a condition allows it, or for display; a controller that needs another controller's fact asks for a condition instead of reading the field |
 | Status writes | One server-side-apply patch per pass with a field manager; set `observedGeneration` |
 | Validation | CEL in the CRD (immutability, ranges, odd control-plane count); cross-object checks as conditions or webhooks |
 | Events | Kubernetes Events on condition transitions |
@@ -726,8 +774,8 @@ sequenceDiagram
     CP->>M: update OS config version (InPlace) or replace Machine
     M-->>CP: NodeHealthy=True, quorum ok
   end
-  CP->>KC: status.version=v1.34.0, ControlPlaneReady=True
-  KC->>NP: version defaults from the cluster, template hash changes
+  CP->>KC: ControlPlaneUpgraded=True, ControlPlaneReady=True (status.version=v1.34.0 for display)
+  KC->>NP: ControlPlaneUpgraded=True: version defaults from the cluster, template hash changes
   NP->>NP: roll Machines (maxSurge / maxUnavailable)
 ```
 
@@ -761,7 +809,7 @@ Progress is visible without extra tooling: `updatedReplicas` on the NodePool and
 
 | Rule | Enforcement |
 |---|---|
-| Workers are never newer than the control plane, and at most three minor versions older (Kubernetes skew policy) | CEL on NodePool where possible; otherwise `Accepted=False, reason=VersionSkew` on the pool and no rollout |
+| Workers are never newer than the control plane, and at most three minor versions older (Kubernetes skew policy) | Pools that follow the cluster roll a new version only when the cluster has `ControlPlaneUpgraded=True` (set by the cluster provider when every control plane runs `spec.version` and `spec.osVersion`). Pins are checked against the cluster's desired `spec.version`: CEL on NodePool where possible, otherwise `Accepted=False, reason=VersionSkew` on the pool and no rollout |
 | `KubernetesCluster.spec.version` is never lowered (control plane downgrades are unsupported) | CEL transition rule |
 | The OS version must exist, support the Kubernetes version (e.g. the Talos support matrix) and be a supported upgrade or downgrade path | OS provider sets `Accepted=False, reason=UnsupportedVersion` on the OS config object; the owner stops rolling and reports it |
 | The OS provider must be able to render the OS version (Talos: its Talos library knows the version contract, §6.8) | `Accepted=False, reason=UnsupportedVersion`, as above |

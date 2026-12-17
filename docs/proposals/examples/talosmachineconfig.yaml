@@ -51,8 +51,6 @@ spec:
 status:
   observedGeneration: 1
   # Generic contract (§6.2) -------------------------------------------------
-  # Bootstrap step finished; the machine may boot.
-  ready: true
   # Secret with pre-boot data, read by the machine provider; empty for postBoot.
   dataSecretName: prod-a-gpu-7f9c-x2k4-bootstrap
   # nocloud | configDrive | ignition | kernelArgsURL
@@ -61,7 +59,8 @@ status:
   image: factory.talos.dev/nocloud-installer/9a3c…:v1.13.10
   # How configuration reaches this node (§6.4).
   lifecycle: { initial: preBoot, updates: inPlace }
-  # Hash of the desired config, and of what the node reports.
+  # Hash of the desired config, and of what the node reports. Informational: the OS provider turns
+  # them into the Applied condition, which is what other controllers act on.
   renderedHash: sha256:3f1c…
   appliedHash: sha256:3f1c…
   # Talos-specific ----------------------------------------------------------
@@ -78,6 +77,8 @@ status:
     - { type: Accepted,            status: "True",  reason: Accepted }
     # Rendered=False reason: VerificationFailed (a typed field doesn't read back from the rendered config, §6.8).
     - { type: Rendered,            status: "True",  reason: Verified }
+    # The machine may boot (pre-boot data written). Replaces a ready field; the machine provider gates on it.
+    - { type: BootstrapReady,      status: "True",  reason: DataWritten }
     - { type: Applied,             status: "True",  reason: HashesMatch }
     - { type: RequiresReplacement, status: "False", reason: InPlaceSupported }
 ---
