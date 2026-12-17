@@ -744,14 +744,14 @@ spec:
                   machine:
                     description: Machine is the name of the rebooted Machine.
                     type: string
-                  talosVersion:
-                    description: TalosVersion is the version installed before the
+                  osVersion:
+                    description: OSVersion is the OS version installed before the
                       reboot.
                     type: string
                 required:
                 - bootID
                 - machine
-                - talosVersion
+                - osVersion
                 type: object
               version:
                 description: Version is the lowest observed Kubernetes version on

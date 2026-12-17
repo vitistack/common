@@ -1157,7 +1157,7 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: machine
       type:
         scalar: string
-    - name: talosVersion
+    - name: osVersion
       type:
         scalar: string
 - name: com.github.vitistack.common.pkg.v1alpha1.KubernetesClusterVersion

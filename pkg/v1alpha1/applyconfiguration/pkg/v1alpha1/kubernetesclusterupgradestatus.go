@@ -13,8 +13,8 @@ type KubernetesClusterUpgradeStatusApplyConfiguration struct {
 	Machine *string `json:"machine,omitempty"`
 	// BootID is the node's boot ID before the reboot.
 	BootID *string `json:"bootID,omitempty"`
-	// TalosVersion is the version installed before the reboot.
-	TalosVersion *string `json:"talosVersion,omitempty"`
+	// OSVersion is the OS version installed before the reboot.
+	OSVersion *string `json:"osVersion,omitempty"`
 }
 
 // KubernetesClusterUpgradeStatusApplyConfiguration constructs a declarative configuration of the KubernetesClusterUpgradeStatus type for use with
@@ -39,10 +39,10 @@ func (b *KubernetesClusterUpgradeStatusApplyConfiguration) WithBootID(value stri
 	return b
 }
 
-// WithTalosVersion sets the TalosVersion field in the declarative configuration to the given value
+// WithOSVersion sets the OSVersion field in the declarative configuration to the given value
 // and returns the receiver, so that objects can be built by chaining "With" function invocations.
-// If called multiple times, the TalosVersion field is set to the value of the last call.
-func (b *KubernetesClusterUpgradeStatusApplyConfiguration) WithTalosVersion(value string) *KubernetesClusterUpgradeStatusApplyConfiguration {
-	b.TalosVersion = &value
+// If called multiple times, the OSVersion field is set to the value of the last call.
+func (b *KubernetesClusterUpgradeStatusApplyConfiguration) WithOSVersion(value string) *KubernetesClusterUpgradeStatusApplyConfiguration {
+	b.OSVersion = &value
 	return b
 }

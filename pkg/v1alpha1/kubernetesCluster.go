@@ -200,8 +200,8 @@ type KubernetesClusterUpgradeStatus struct {
 	Machine string `json:"machine"`
 	// BootID is the node's boot ID before the reboot.
 	BootID string `json:"bootID"`
-	// TalosVersion is the version installed before the reboot.
-	TalosVersion string `json:"talosVersion"`
+	// OSVersion is the OS version installed before the reboot.
+	OSVersion string `json:"osVersion"`
 }
 
 type KubernetesClusterClusterState struct {
