@@ -1,0 +1,18 @@
+# MachineClass (vitistack.io/v1alpha3) — written by platform admins. Generic.
+# Responsible controller: the machine provider named in controllerName (sets Accepted).
+# Size and backend of a Machine; consumers refer to it by name in KubernetesCluster.
+
+apiVersion: vitistack.io/v1alpha3
+kind: MachineClass
+metadata:
+  name: gpu-xlarge
+spec:
+  controllerName: kubevirt.vitistack.io/machine      # immutable
+  providerRef: { name: kubevirt-prod-1 }              # MachineProvider registration
+  resources: { cpu: 16, memory: 64Gi, disk: 100Gi }
+  parametersRef: { group: kubevirt.vitistack.io, kind: KubevirtMachineParameters, name: gpu }
+status:
+  observedGeneration: 1
+  conditions:
+    # False reasons: ProviderNotAvailable, ParametersNotFound
+    - { type: Accepted, status: "True", reason: Accepted, observedGeneration: 1 }
