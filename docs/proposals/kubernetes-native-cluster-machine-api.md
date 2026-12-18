@@ -102,8 +102,9 @@ spec:
   controllerName: talos.vitistack.io/cluster-controller
   kubernetesProviderRef: { name: talos-operator }       # registration (§3.1)
   parametersRef: { group: talos.vitistack.io, kind: TalosClusterConfig, name: standard, namespace: platform }
-  defaults:
-    osVersion: v1.13.10                     # applied only when a cluster is created without one (§10.1)
+  defaults:                                 # applied only when a cluster is created without them (§10.1)
+    osVersion: v1.13.10
+    network: { pods: [100.124.0.0/16], services: [100.120.0.0/16] }
   machineConfig:
     allowedKinds:                           # OS config kinds this cluster provider supports
       - { group: talos.vitistack.io, kind: TalosMachineConfigTemplate }
@@ -126,7 +127,7 @@ apiVersion: vitistack.io/v1alpha3
 kind: KubernetesCluster
 metadata: { name: prod-a, namespace: tenant-a }
 spec:
-  className: talos-standard                 # immutable; the class holds no versions
+  className: talos-standard                 # immutable; the class only defaults osVersion at creation
   version: v1.33.2                          # Kubernetes version; changing it = upgrade (§10)
   osVersion: v1.13.10                       # OS version, interpreted by the OS provider; changing it = upgrade (§10)
   paused: false
@@ -147,12 +148,12 @@ spec:
         autoscaling: { minReplicas: 1, maxReplicas: 10 }   # autoscaled: the NodePool owns replicas
         machineConfig:
           templateRef: { group: talos.vitistack.io, kind: TalosMachineConfigTemplate, name: gpu }
-        taints: [{ key: gpu, effect: NoSchedule }]
-        # version / osVersion: optional pins; unset follows the cluster (§10.4)
+        taints: [{ key: gpu, value: "true", effect: NoSchedule }]
+        # version / osVersion: optional pins; unset follows the cluster (§10.1)
   network:
     networkNamespaceName: tenant-a-net
-    pods: 10.244.0.0/16
-    services: 10.96.0.0/12
+    pods: [100.124.0.0/16]                  # IPv4 and optionally IPv6; defaulted from the class; immutable
+    services: [100.120.0.0/16]
   parametersRef:                            # optional per-cluster override
     group: talos.vitistack.io
     kind: TalosClusterConfig
@@ -203,7 +204,7 @@ The cluster provider brings up the control plane. Every step proceeds only on co
 | # | Step | Done by | Proceeds when | Sets |
 |---|---|---|---|---|
 | 1 | Generate the cluster secrets (Talos secrets bundle, talosconfig) → `<cluster>-talos-secrets`, `<cluster>-ca` (§7) | Cluster provider | Cluster `Accepted=True` | Cluster `SecretsReady` |
-| 2 | Provide the endpoint, as `TalosClusterConfig.spec.endpoint.mode` says (`ControlPlaneVirtualSharedIP`, Talos VIP or custom) | Cluster provider; nam or static-ip-operator for the VIP | `SecretsReady=True` | Cluster `EndpointReady`; `status.endpoint` holds the value |
+| 2 | Provide the endpoint, as `TalosClusterConfig.spec.endpoint.mode` says (`networkconfiguration`: a `ControlPlaneVirtualSharedIP`; `talosvip`: a Talos layer-2 VIP on a link alias; `custom`: fixed addresses) | Cluster provider; nam or static-ip-operator for the VIP | `SecretsReady=True` | Cluster `EndpointReady`; `status.endpoint` holds the value |
 | 3 | Create the control-plane Machines and their `TalosMachineConfig` objects, all with role `controlplane` (Talos' legacy `init` type is not used) | Cluster provider | `EndpointReady=True` | – |
 | 4 | Render the configs, including endpoint and PKI | OS provider | Cluster `SecretsReady=True` and `EndpointReady=True`; config `Accepted=True` | Config `Rendered`, `BootstrapReady` (mirrored on the Machine) |
 | 5 | Boot | Machine provider | Machine `BootstrapReady=True` | Machine `InfrastructureReady` |
@@ -249,7 +250,7 @@ spec:
       osVersion: v1.13.10                   # same rule as version
       machineConfig:                        # optional: overrides cluster and class defaults
         templateRef: { group: talos.vitistack.io, kind: TalosMachineConfigTemplate, name: gpu }
-      taints: [{ key: gpu, effect: NoSchedule }]
+      taints: [{ key: gpu, effect: NoSchedule }]   # copied into each OS config object (spec.nodeTaints, §6.2)
   strategy:
     type: RollingUpdate                     # RollingUpdate (replace) | InPlace
     rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
@@ -261,7 +262,9 @@ status:
   selector: vitistack.io/nodepool=prod-a-gpu
   machineConfigTemplateRef:                 # resolved value actually in use
     { group: talos.vitistack.io, kind: TalosMachineConfigTemplate, name: gpu, namespace: tenant-a }
-  conditions: [{ type: Ready, status: "True" }]
+  conditions:
+    - { type: Accepted, status: "True" }
+    - { type: Ready,    status: "True" }      # from the Ready condition of its Machines
 ```
 
 `spec.template` is a **`MachineTemplateSpec`**: it holds what Machines are created *from* (`machineConfig.templateRef`). The created `Machine.spec` holds what each Machine *uses* (`bootstrap.configRef` to its own OS config object). The two types differ on purpose.
@@ -273,6 +276,8 @@ Why separate from the cluster:
 - changing one pool doesn't conflict with changes to the whole cluster
 
 The generic controller resolves the OS config template (§6.1), hashes the template together with the resolved OS config template (like `pod-template-hash`), creates a Machine and an OS config object from it, and rolls them according to `strategy`. `InPlace` is only allowed if the OS provider declares `updates: inPlace` (§6.4).
+
+The NodePool controller acts only on conditions (§9): it creates Machines when its cluster has `ControlPlaneReady=True`, moves to a new version when the cluster has `ControlPlaneUpgraded=True` (§10.5), and counts a Machine as updated when its OS config has `Applied=True`.
 
 ### 4.4 Pools declared in the cluster (managed topology)
 
@@ -389,7 +394,7 @@ status:
   nodeRef: { name: prod-a-gpu-7f9c-x2k4 }
   versions: { kubernetes: v1.33.2, os: v1.13.10 }   # running versions, reported by the OS provider
   hardware:
-    interfaces: [{ name: eth0, mac: 52:54:00:12:34:56 }]
+    interfaces: [{ mac: "52:54:00:12:34:56", network: tenant-a-net }]   # by MAC; names depend on the guest's image
     disks: [{ path: /dev/vda, serial: abc123, sizeBytes: 107374182400 }]
   conditions:
     - { type: InfrastructureReady, status: "True" }   # machine provider
@@ -405,7 +410,7 @@ Allowed, under one rule: **each writer uses server-side apply with its own field
 
 | Writer | Owns |
 |---|---|
-| Machine provider | `addresses`, `hardware`, `providerID`, `InfrastructureReady`, `Ready` |
+| Machine provider | `addresses`, `hardware`, `hostRef` (bare metal), `InfrastructureReady`, `Ready`; also sets `spec.providerID` once |
 | OS provider | `versions`, `BootstrapReady`, `OSConfigured` |
 | Cluster provider | `nodeRef`, `NodeHealthy` |
 
@@ -480,6 +485,7 @@ The owner of the Machine creates the OS config object by copying the template's 
 | `spec.version` | Kubernetes version: pool pin, else `KubernetesCluster.spec.version` |
 | `spec.osVersion` | OS version: pool pin, else `KubernetesCluster.spec.osVersion` |
 | `spec.templateRef` | The resolved template (§6.1) |
+| `spec.nodeLabels`, `spec.nodeTaints` | The pool's (or control plane's) labels and taints, merged with the template's (the pool wins); the OS provider renders them for the OS version |
 
 Example: the `TalosMachineConfigTemplate` referenced by the `gpu` pool in §4.2:
 
@@ -496,10 +502,8 @@ spec:
       image:
         factory: factory.talos.dev
         platform: nocloud                    # must match a dataFormat the machine provider can deliver
-        addons:                              # Talos system extensions, baked into the image schematic
-          - siderolabs/qemu-guest-agent
-          - siderolabs/iscsi-tools
-          - siderolabs/util-linux-tools
+        addons:                              # Talos system extensions, baked into the image schematic;
+                                             # the cluster's requiredExtensions (TalosClusterConfig) are added
           - siderolabs/nonfree-kmod-nvidia-production
           - siderolabs/nvidia-container-toolkit-production
         extraKernelArgs: [console=ttyS1,115200]   # baked into the image; config kernel args are ignored with UKI boot
@@ -509,6 +513,7 @@ spec:
       network:
         links:                               # selected by alias, never by kernel name (eth0, enp1s0, eno1)
           - { alias: net0, select: { mac: primary }, addressing: static, mtu: 1500 }
+          - { alias: iscsi0, select: { mac: { interface: 1 } }, addressing: static, mtu: 9000 }
       kernel:
         modules: [{ name: nvidia }, { name: nvidia_uvm }, { name: nvidia_drm }, { name: nvidia_modeset }]
         sysctls: { net.core.bpf_jit_harden: "1" }
@@ -523,20 +528,21 @@ spec:
       time:
         servers: [ntp1.internal, ntp2.internal]
       configPatches:                         # escape hatch: raw Talos patches, applied last
-        - osVersions: ">=1.12.0 <1.14.0"      # only for these versions; validated against them (§6.8)
+        - osVersions: ">=1.12.0"              # only for these versions; validated against them (§6.8)
           patch: |
-            machine:
-              features:
-                hostDNS: { enabled: true, forwardKubeDNSToHost: true }
+            apiVersion: v1alpha1
+            kind: ExtensionServiceConfig
+            name: nvidia-persistenced
+            environment: [NVIDIA_PERSISTENCED_OPTS=--verbose]
 ```
 
 - No `status` and no controller: it is only read when a Machine is created.
 - No version. The Talos version comes from `osVersion` on the cluster or pool (§10.1), so upgrades never edit templates and one template serves every version.
 - `addons` are Talos system extensions. Talos can't install them at runtime, so the OS provider turns `osVersion`, `platform`, `addons` and `extraKernelArgs` into an Image Factory schematic and uses the resulting image. Extensions the cluster requires (`TalosClusterConfig`) are added by the OS provider.
 - Typed fields (`network`, `kernel`, `kubelet`, `registries`, `time`) cover common needs and are validated by the CRD; `configPatches` covers everything else. Typed fields are intent: the OS provider renders them for the machine's `osVersion` (§6.8). Each `configPatches` entry declares the `osVersions` it is written for.
-- `network.links` select the NIC by alias (MAC, driver or PCI path), never by kernel name: the name depends on the image (nocloud boots with `net.ifnames=0`) and on the hardware. Addresses and routes come from the machine's network configuration and are rendered into the machine config, so the node doesn't depend on cloud-init data for its network.
+- `network.links` select the NIC by alias (MAC, driver or PCI path), never by kernel name: `mac: primary` is the first entry of `Machine.status.hardware.interfaces`, `mac: { interface: N }` entry N, or a fixed MAC; each selector must match exactly one link, otherwise `Rendered=False`. Kernel names are never used: the name depends on the image (nocloud boots with `net.ifnames=0`) and on the hardware. Addresses and routes come from the machine's network configuration and are rendered into the machine config, so the node doesn't depend on cloud-init data for its network.
 - Cluster-level add-ons (CNI, CSI, manifests) belong in `TalosClusterConfig`, not here.
-- Per-machine fields (`clusterName`, `machineName`, `role`, `version`, `osVersion`, `secretsRef`) are not in the template; the creator of the Machine fills them in.
+- Per-machine fields (`clusterName`, `machineName`, `role`, `version`, `osVersion`, `nodeLabels`, `nodeTaints`, `secretsRef`) are not in the template; the creator of the Machine fills them in.
 
 Example: the `TalosMachineConfig` created from it for the Machine in §5.2:
 
@@ -557,6 +563,8 @@ spec:                                        # written by the Machine's owner (N
   templateRef:                               # resolved template (§6.1) this object was created from
     { group: talos.vitistack.io, kind: TalosMachineConfigTemplate, name: gpu, namespace: tenant-a }
   secretsRef: { name: prod-a-talos-secrets } # cluster secrets bundle (§7); read only by the OS provider
+  nodeLabels: {}                             # from the pool, merged with the template's (§6.2)
+  nodeTaints: [{ key: gpu, value: "true", effect: NoSchedule }]
   # copied from the template; changing image.addons = in-place Talos upgrade to a new schematic
   image: { factory: factory.talos.dev, platform: nocloud, addons: [ … ], extraKernelArgs: [console=ttyS1,115200] }
   install: { diskSelector: { size: ">= 100GB", type: ssd }, wipe: false }   # matched against Machine.status.hardware.disks
@@ -633,9 +641,9 @@ State machine of an OS config object:
 stateDiagram-v2
   [*] --> Pending
   Pending --> Rendering: template, parameters and facts available
-  Rendering --> AwaitingBoot: ready (data written, or none for postBoot)
+  Rendering --> AwaitingBoot: BootstrapReady=True (data written, or none for postBoot)
   AwaitingBoot --> Applying: node reachable, post-boot stage exists
-  AwaitingBoot --> Configured: node reports appliedHash
+  AwaitingBoot --> Configured: Applied=True
   Applying --> Configured: appliedHash == renderedHash
   Configured --> Updating: hash differs, updates=inPlace
   Configured --> NeedsReplacement: hash differs, updates=replace
@@ -658,7 +666,7 @@ The contract is the same either way: the OS provider sets `renderedHash`, the no
 
 - **Least access.** The machine provider reads only the per-machine data Secret (`<machine>-bootstrap`), never the cluster secrets.
 - **Minimal pre-boot data.** Include only what the OS needs to boot. Talos needs its full machine config, including PKI, so its per-machine Secrets need strict RBAC and should be deleted or emptied once `OSConfigured=True` if the machine provider no longer needs them.
-- **Short-lived credentials** (e.g. kubeadm join tokens) carry an expiry in the OS config status. If the machine has not booted in time, the OS provider re-renders and rotates them; the changed hash makes the machine provider deliver the new data.
+- **Short-lived credentials** (e.g. kubeadm join tokens) carry an expiry in the OS config status. If the machine has not booted in time, the OS provider re-renders and rotates them; `BootstrapReady` goes False while it does and True again (with the new `observedGeneration`) when the new data is written, which tells the machine provider to deliver it.
 - **Visibility.** Pre-boot data is often readable from inside the guest (metadata service, config drive). Treat it as readable by anyone with access to the machine.
 
 ### 6.7 Why OS-specific objects rather than one generic `MachineOSConfig`
@@ -706,7 +714,7 @@ Standard names. Owners are set with `ownerReferences`:
 |---|---|---|
 | `<cluster>-kubeconfig` | Admin kubeconfig | `KubernetesCluster` |
 | `<cluster>-ca` | Cluster CA | `KubernetesCluster` |
-| `<cluster>-<provider>-secrets` | Provider secrets (e.g. Talos secrets bundle, talosconfig) | `KubernetesCluster` |
+| `<cluster>-<provider>-secrets` (e.g. `<cluster>-talos-secrets`) | Provider secrets (e.g. Talos secrets bundle, talosconfig) | `KubernetesCluster` |
 | `<machine>-bootstrap` | Per-machine bootstrap data (from the OS provider) | The OS config object (e.g. `TalosMachineConfig`), so it is deleted with the Machine |
 
 No progress flags, timestamps or state. Those belong in status.
@@ -721,9 +729,9 @@ kind: MachineOperation
 metadata: { name: reboot-x2k4, namespace: tenant-a }
 spec:
   machineName: prod-a-gpu-7f9c-x2k4
-  type: Reboot              # Reboot | Reset | ReapplyConfig
+  type: Reboot              # Reboot | Reset | ReapplyConfig | RecoverEtcd (from a snapshot, §4.2.1)
 status:
-  conditions: [{ type: Complete, status: "True" }]
+  conditions: [{ type: Complete, status: "True" }]   # Complete or Failed when finished
 ```
 
 They are auditable, RBAC-controlled and leave a record. To roll *every* machine in a pool, bump an annotation in the pool template, as `kubectl rollout restart` does.
@@ -754,7 +762,7 @@ Both the Kubernetes version and the OS version can be upgraded, and both can be 
 | Kubernetes | `KubernetesCluster.spec.version`; optionally pinned per pool in `NodePool.spec.template.spec.version` | `Machine.status.versions.kubernetes`; `KubernetesCluster.status.version` (lowest on the control plane) |
 | OS | `KubernetesCluster.spec.osVersion`; optionally pinned per pool in `NodePool.spec.template.spec.osVersion` | `Machine.status.versions.os`; `KubernetesCluster.status.osVersion` (lowest on the control plane) |
 
-- **All versions live on the cluster and its pools.** Classes and OS config templates hold configuration only, so a running cluster is upgraded by editing its own spec, never by recreating it or changing its class.
+- **All versions live on the cluster and its pools.** Classes only default `osVersion` at creation, and OS config templates hold configuration only, so a running cluster is upgraded by editing its own spec, never by recreating it or changing its class.
 - **`osVersion` is an opaque string to generic controllers.** The OS provider interprets and validates it (a Talos version for Talos, a release for Flatcar).
 - **Class default.** When a cluster is created without `osVersion`, admission defaults it from `KubernetesClusterClass.spec.defaults.osVersion`. After that it changes only on the cluster, so changing the class default never upgrades existing clusters.
 - The owner of a Machine copies both into the Machine's OS config object (`spec.version`, `spec.osVersion`, §6.2). `Machine.spec` holds no version and stays immutable.
@@ -772,7 +780,7 @@ sequenceDiagram
   KC->>CP: reconcile (generation changed)
   loop one control-plane Machine at a time
     CP->>M: update OS config version (InPlace) or replace Machine
-    M-->>CP: NodeHealthy=True, quorum ok
+    M-->>CP: NodeHealthy=True, EtcdHealthy=True
   end
   CP->>KC: ControlPlaneUpgraded=True, ControlPlaneReady=True (status.version=v1.34.0 for display)
   KC->>NP: ControlPlaneUpgraded=True: version defaults from the cluster, template hash changes
@@ -789,7 +797,7 @@ The template hash changes and the owner rolls Machines:
 
 | Owner | Order | How each Machine is updated |
 |---|---|---|
-| Cluster provider (control plane) | One Machine at a time, waiting for `NodeHealthy=True` and etcd quorum | In place (Talos `upgrade` to the new installer image) |
+| Cluster provider (control plane) | One Machine at a time, waiting for `NodeHealthy=True` and `EtcdHealthy=True` | In place (Talos `upgrade` to the new installer image) |
 | NodePool controller (workers) | Pool `strategy` (`maxSurge` / `maxUnavailable`) | `InPlace`: OS config object updated, Talos upgrades the node. `RollingUpdate`: new Machine booted from the new image, old one drained and deleted |
 
 ### 10.4 Testing a new version
@@ -828,7 +836,7 @@ Progress is visible without extra tooling: `updatedReplicas` on the NodePool and
 | Several condition writers on `Machine` | A core Machine controller that mirrors conditions | You want a single writer and accept running a core controller |
 | Class + `controllerName` | `spec.provider` string | Simplicity matters more than admin defaults and parameters |
 | OS config template on class, overridable by cluster and pool (replace semantics) | Merge settings across levels | Layered settings are needed; merge rules are OS-specific, so they belong in the OS provider |
-| `version` and `osVersion` on the cluster, pinnable per pool; classes and templates hold no versions | OS version inside the OS config template | Every cluster has its own templates anyway, so editing a template is no wider than editing the cluster |
+| `version` and `osVersion` on the cluster, pinnable per pool; classes only default `osVersion` at creation, templates hold no versions | OS version inside the OS config template | Every cluster has its own templates anyway, so editing a template is no wider than editing the cluster |
 
 ## 12. Relation to Cluster API
 

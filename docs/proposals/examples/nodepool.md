@@ -51,7 +51,8 @@ spec:
           group: talos.vitistack.io
           kind: TalosMachineConfigTemplate
           name: batch
-      # Optional. Labels and taints added to the Nodes.
+      # Optional. Labels and taints for the Nodes. Copied into each Machine's OS config object
+      # (spec.nodeLabels, spec.nodeTaints, §6.2); the OS provider renders them for the OS version.
       labels:
         workload: batch
       taints:
@@ -66,6 +67,7 @@ spec:
       maxUnavailable: 0
 status:
   observedGeneration: 3
+  # Values for display; controllers act only on the conditions (§9).
   replicas: 2
   readyReplicas: 2
   # Machines matching the current template hash.
@@ -78,7 +80,8 @@ status:
   conditions:
     # Accepted=False reasons: UnsupportedMachineConfigKind, NoMachineConfigTemplate, InPlaceNotSupported, VersionSkew.
     - { type: Accepted, status: "True", reason: Accepted }
-    - { type: Ready,    status: "True", reason: AllReplicasReady }
+    # Ready is computed from the Ready condition of its Machines.
+    - { type: Ready,    status: "True", reason: AllMachinesReady }
 ```
 
 ## Minimal

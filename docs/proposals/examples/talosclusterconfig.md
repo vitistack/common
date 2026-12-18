@@ -24,7 +24,8 @@ metadata:
   namespace: platform
 spec:
   endpoint:
-    # How the control-plane endpoint is provided: networkconfiguration | talosvip | custom | none.
+    # How the control-plane endpoint is provided (main proposal §4.2.1 step 2):
+    #   networkconfiguration: a ControlPlaneVirtualSharedIP | talosvip: a Talos layer-2 VIP | custom: fixed addresses
     mode: networkconfiguration
     # talosvip only: link alias for the Layer 2 VIP (an alias, never a kernel interface name).
     vipLink: net0
@@ -39,16 +40,12 @@ spec:
     - siderolabs/trident-iscsi-tools
     - siderolabs/util-linux-tools
     - siderolabs/nfs-utils
-  # Kernel interface naming. Only affects the image's kernel arguments: the nocloud image boots with
-  # net.ifnames=0 (eth0), the metal image without (enp1s0, eno1, ...). Rendered configs never refer to
-  # kernel names (links are selected by alias, see TalosMachineConfigTemplate network.links), so this
-  # changes nothing in the configuration.
-  predictableNetworkNames: true
-  # Cluster network.
+  # Node network settings for every machine. Pod and Service CIDRs are generic and come from
+  # KubernetesCluster.spec.network. Interface names are never configured: links are selected by alias
+  # (TalosMachineConfigTemplate network.links), and the image decides the names (the nocloud image
+  # boots with net.ifnames=0).
   network:
-    podSubnets: [100.124.0.0/16]
-    serviceSubnets: [100.120.0.0/16]
-    # DNS servers and time servers for every node.
+    # DNS servers and time servers.
     nameservers: [10.246.196.76, 10.245.248.76]
     timeServers: [ntp.nhn.no]
     # Talos host DNS cache, and forwarding of kube-dns queries to it.
@@ -90,7 +87,8 @@ spec:
     auditPolicy:
       configMapRef: { name: audit-policy, key: policy.yaml }
     extraArgs: { audit-log-maxage: "30" }
-    certSANs: [prod-a.example.internal]
+    # Extra SANs; per-cluster names belong in the cluster's own TalosClusterConfig (spec.parametersRef).
+    certSANs: []
   controllerManager:
     extraArgs: {}
   scheduler:
@@ -106,7 +104,8 @@ spec:
         machine:
           features:
             diskQuotaSupport: true
-  # Mark a cluster Failed if no Machine is running after this long; 0 disables.
+  # If no control plane reaches OSConfigured, or the bootstrap fails, within this long, the cluster
+  # provider sets ControlPlaneReady=False with a reason (main proposal §4.2.1); 0 disables.
   provisionFailureTimeout: 15m
 ```
 
@@ -132,7 +131,7 @@ For each machine the OS provider combines, in this order (later wins):
 | 1 | Talos defaults for the machine's `osVersion` | Generated, never stored |
 | 2 | `TalosClusterConfig` typed fields | This object |
 | 3 | `TalosMachineConfigTemplate` typed fields | Pool or control plane |
-| 4 | Per-machine values | Hostname, addresses, link selection, install disk, endpoint, node annotations and taints |
+| 4 | Per-machine values | Hostname, addresses, link selection, install disk, endpoint, `vitistack.io/*` node annotations, and the pool's `spec.nodeLabels` and `spec.nodeTaints` |
 | 5 | `TalosClusterConfig.configPatches` matching the `osVersion` | |
 | 6 | `TalosMachineConfigTemplate.configPatches` matching the `osVersion` | |
 

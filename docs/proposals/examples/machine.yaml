@@ -2,6 +2,7 @@
 # Scope: namespace. Spec: owner (NodePool controller, cluster provider, or a user for Machines without a cluster).
 # Status: machine provider, OS provider and cluster provider, each with its own field manager (§5.2).
 # One VM or host. Mostly immutable; replaced rather than edited. Owns its OS config object.
+# Generic: defined in common. Each condition has one writer; controllers act only on conditions (§9).
 
 # --- Full specification ---------------------------------------------------
 apiVersion: vitistack.io/v1alpha3
@@ -41,13 +42,15 @@ status:
   addresses:
     - { type: InternalIP, address: 10.0.0.31 }
     - { type: Hostname,   address: prod-a-gpu-7f9c-x2k4 }
-  # Machine provider; for physical machines from host inspection.
+  # Machine provider; for physical machines from host inspection. Interfaces are identified by MAC:
+  # the name inside the guest depends on its image (eth0 with Talos nocloud, enp1s0 with metal), so
+  # OS configs select links by MAC (TalosMachineConfigTemplate network.links), never by name.
   hardware:
-    interfaces: [{ name: eth0, mac: "52:54:00:12:34:56" }]
+    interfaces: [{ mac: "52:54:00:12:34:56", network: tenant-a-net }]
     disks: [{ path: /dev/vda, serial: abc123, sizeBytes: 107374182400 }]
   # Bare-metal provider only (physical-machines.md).
   hostRef: null
-  # OS provider: versions actually running.
+  # OS provider: versions actually running (display; upgrades gate on conditions, §10.5).
   versions:
     kubernetes: v1.33.2
     os: v1.13.10
@@ -55,8 +58,8 @@ status:
   nodeRef: { name: prod-a-gpu-7f9c-x2k4 }
   conditions:
     - { type: InfrastructureReady, status: "True", reason: Running }      # machine provider
-    - { type: BootstrapReady,      status: "True", reason: DataReady }    # OS provider
-    - { type: OSConfigured,        status: "True", reason: Applied }      # OS provider
+    - { type: BootstrapReady,      status: "True", reason: DataWritten }  # OS provider, mirrored from its OS config
+    - { type: OSConfigured,        status: "True", reason: Applied }      # OS provider, from Applied on its OS config
     - { type: NodeHealthy,         status: "True", reason: NodeReady }    # cluster provider
     - { type: Ready,               status: "True", reason: Ready }        # machine provider, from the above
 ---

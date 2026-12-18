@@ -5,7 +5,7 @@
 | **API** | `vitistack.io/v1alpha3` |
 | **Scope** | Namespace |
 | **Spec written by** | User |
-| **Status written by** | The provider that handles `spec.type` (split not yet specified) |
+| **Status written by** | The provider that handles `spec.type`: the cluster provider for `RecoverEtcd`; the split of the others is not yet specified |
 | **Proposal** | [Main proposal](../kubernetes-native-cluster-machine-api.md) §8; optional for the initial scope (§13 #7) |
 
 A one-off action on a Machine, like a Job. Auditable and RBAC-controlled.
@@ -21,8 +21,13 @@ metadata:
 spec:
   # Required. Machine in the same namespace. Immutable.
   machineName: prod-a-gpu-7f9c-x2k4
-  # Required. Reboot | Reset | ReapplyConfig. Immutable.
+  # Required. Immutable.
+  #   Reboot | Reset | ReapplyConfig
+  #   RecoverEtcd: bootstrap etcd on this control-plane Machine from a snapshot, after losing quorum
+  #   (main proposal §4.2.1); needs etcdSnapshotRef.
   type: Reboot
+  # RecoverEtcd only: Secret or object holding the etcd snapshot.
+  # etcdSnapshotRef: { name: prod-a-etcd-2026-12-16 }
   # Optional. Drain the Node first when the Machine belongs to a cluster. Default true.
   drain: true
   # Optional. Give up after this long; the operation then reports Failed.

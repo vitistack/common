@@ -43,6 +43,7 @@ status:
     cpu: { model: EPYC 9354, cores: 64 }
     memoryBytes: 549755813888
     disks: [{ path: /dev/nvme0n1, serial: S6XXXX, sizeBytes: 3840755982336, rotational: false }]
+    # Names as seen during inspection; the OS may name them differently, so OS configs select by MAC.
     interfaces: [{ name: enp65s0f0, mac: "3c:fd:fe:aa:bb:01", speedMbps: 25000 }]
   conditions:
     - { type: Inspected,    status: "True", reason: InspectionComplete }

@@ -49,7 +49,7 @@ spec:
   config:
     storageClass: ceph-rbd
 status:
-  # Pending | Ready | Failed | Offline.
+  # Pending | Ready | Failed | Offline. For display; consumers act on the Ready condition (§9).
   phase: Ready
   message: ""
   # Machines currently running on this backend.

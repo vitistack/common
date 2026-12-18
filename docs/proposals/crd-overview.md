@@ -35,7 +35,7 @@ Each CRD has an example in [examples/](examples/) (`<kind>.md`, lower case): a f
 | `KubernetesProvider` | `vitistack.io` | Cluster | Yes | Provider operator | Provider operator | Exists; kept (§3.1) |
 | `MachineProvider` | `vitistack.io` | Cluster | Yes | Provider operator | Provider operator | Exists; kept (§3.1) |
 | `MachineOperation` | `vitistack.io` | Namespace | Yes | User | Provider handling the operation type (not yet specified) | Optional (§13 #7) |
-| `TalosClusterConfig` | `talos.vitistack.io` | Either | No | Platform admin (class default) or user (per-cluster override) | — (read only) | Initial |
+| `TalosClusterConfig` | `talos.vitistack.io` | Namespace (class references may point to any namespace) | No | Platform admin (class default) or user (per-cluster override) | — (read only) | Initial |
 | `TalosMachineConfigTemplate` | `talos.vitistack.io` | Namespace | No | Platform admin (class defaults) or user (overrides) | — (no status) | Initial |
 | `TalosMachineConfig` | `talos.vitistack.io` | Namespace | No | Owner of the Machine (NodePool controller or cluster provider) | OS provider | Initial |
 | `KubevirtMachineParameters` | `kubevirt.vitistack.io` | Namespace or cluster (open) | No | Platform admin | — (read only) | Initial |
@@ -166,11 +166,11 @@ Not owned by anything: classes, registrations, templates, provider parameters, s
 
   | Field | Writer |
   |---|---|
-  | `version`, `osVersion`, `endpoint`, `kubeconfigSecretRef`, `controlPlane.*`, conditions `Accepted`, `EndpointReady`, `ControlPlaneReady`, `Upgrading`, `Ready` | Cluster provider |
+  | `version`, `osVersion`, `endpoint`, `kubeconfigSecretRef`, `controlPlane.*` (display) and the conditions `Accepted`, `SecretsReady`, `EndpointReady`, `EtcdMembersFound`, `EtcdBootstrapped`, `APIServerReachable`, `KubeconfigReady`, `EtcdHealthy`, `ControlPlaneReady`, `ControlPlaneUpgraded`, `Upgrading`, `Ready` (§4.2.1) | Cluster provider |
   | `workers.pools[]` | Topology controller |
 
 - **Owns:** generated NodePools, control-plane Machines, cluster Secrets.
-- **Watched by:** cluster provider, topology controller, NodePool controller (version defaults), all child controllers (`spec.paused`).
+- **Watched by:** cluster provider, topology controller, NodePool controller (version defaults; gates on `ControlPlaneReady` and `ControlPlaneUpgraded`), all child controllers (`spec.paused`).
 
 ### 4.3 `NodePool` (§4.3, §4.4)
 
@@ -214,8 +214,8 @@ Not owned by anything: classes, registrations, templates, provider parameters, s
 
 ### 4.7 `MachineOperation` (§8)
 
-- **Purpose:** one-off actions (`Reboot`, `Reset`, `ReapplyConfig`), like a Job.
-- **Spec:** user. **Status:** `Complete` condition, written by whichever provider handles the type. The split (machine provider for power actions, OS provider for `ReapplyConfig`) is not yet specified.
+- **Purpose:** one-off actions (`Reboot`, `Reset`, `ReapplyConfig`, `RecoverEtcd`), like a Job.
+- **Spec:** user. **Status:** `Complete` or `Failed` condition, written by whichever provider handles the type: the cluster provider for `RecoverEtcd` (§4.2.1). The split of the others (machine provider for power actions, OS provider for `ReapplyConfig`) is not yet specified.
 
 ### 4.8 `TalosClusterConfig`
 
@@ -232,8 +232,8 @@ Not owned by anything: classes, registrations, templates, provider parameters, s
 ### 4.10 `TalosMachineConfig` (§6.2)
 
 - **Purpose:** the OS configuration of one Machine.
-- **Spec:** owner of the Machine. Copy of the template's `spec.template.spec` plus `clusterName`, `machineName`, `role`, `version`, `osVersion`, `templateRef`, `secretsRef`. Updated in place for `InPlace` rollouts.
-- **Status:** OS provider. Generic contract: `dataSecretName`, `dataFormat`, `image`, `lifecycle`, `renderedHash`, `appliedHash` (values), and the conditions other controllers gate on: `Accepted`, `Rendered`, `BootstrapReady`, `Applied`, `RequiresReplacement`. Talos-specific: `schematicID`, `addons`.
+- **Spec:** owner of the Machine. Copy of the template's `spec.template.spec` plus `clusterName`, `machineName`, `role`, `version`, `osVersion`, `nodeLabels`, `nodeTaints`, `templateRef`, `secretsRef`. Updated in place for `InPlace` rollouts.
+- **Status:** OS provider. Generic contract: `dataSecretName`, `dataFormat`, `image`, `lifecycle`, `renderedHash`, `appliedHash` (values), and the conditions other controllers gate on: `Accepted`, `Rendered`, `BootstrapReady`, `Applied`, `RequiresReplacement`. Talos-specific: `renderedContract` (§6.8), `schematicID`, `addons`.
 - **Owns:** `<machine>-bootstrap` Secret.
 - **Read by:** machine provider (status only, through `Machine.spec.bootstrap.configRef`).
 

@@ -79,6 +79,8 @@ kind: MachineClass
 metadata: { name: bm-gpu }
 spec:
   controllerName: baremetal.vitistack.io/machine-controller
+  machineProviderRef: { name: baremetal-oslo }   # registration (main proposal §3.1)
+  resources: { cpu: 64, memory: 512Gi }
   parametersRef: { group: baremetal.vitistack.io, kind: BareMetalMachineParameters, name: gpu }
 ---
 apiVersion: baremetal.vitistack.io/v1alpha3
@@ -90,6 +92,7 @@ spec:
   bootMethod: virtualMedia              # virtualMedia | pxe
   supportedBootstrapFormats: [nocloud, configDrive, kernelArgsURL]
   reclaimPolicy: Wipe
+  hostAffinity: PreferPrevious          # a replacement Machine prefers the host it replaces (§5)
 ```
 
 ### 4.2 Machine lifecycle
@@ -103,7 +106,7 @@ sequenceDiagram
   M->>BM: reconcile (class = bm-gpu)
   BM->>H: claim a matching Available host (consumerRef, optimistic lock)
   BM->>M: status.hostRef, providerID, hardware (from host inspection)
-  OS->>M: render with real disk/NIC facts → BootstrapReady=True, status.image
+  OS->>M: render with real disk/NIC facts → BootstrapReady=True (image in the OS config's status.image)
   BM->>H: configure switch ports (VLAN) for the NetworkNamespace
   BM->>H: BMC: attach image (virtual media) or PXE, power on
   H-->>BM: Provisioned
@@ -137,6 +140,6 @@ sequenceDiagram
 | 1 | Immutable Machines on physical machines: acceptable only with in-place OS updates and `PreferPrevious` host affinity? |
 | 2 | Should a class or pool reject `maxReplicas` above the available inventory, or only report it? |
 | 3 | Who configures switch ports: the bare-metal provider, or a separate network operator driven by NetworkNamespace? |
-| 4 | Bootstrap format negotiation: the OS config exposes `status.dataFormat` (main proposal §6.2–6.3). Should the MachineClass also declare supported formats so a mismatch is rejected before a host is claimed? |
+| 4 | ~~Should the MachineClass declare supported bootstrap formats?~~ Decided: the machine-provider parameters declare `supportedBootstrapFormats` (§4.1); a mismatch with the OS config's `status.dataFormat` is rejected before a host is claimed |
 | 5 | Build a vitistack bare-metal provider, or integrate an existing one (Metal3 / Ironic, Tinkerbell)? |
 | 6 | Host registration: manual `PhysicalHost` objects, or discovery (e.g. PXE boot into an inspection image that registers itself)? |

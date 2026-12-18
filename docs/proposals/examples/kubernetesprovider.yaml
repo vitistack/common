@@ -15,8 +15,8 @@ spec:
   providerType: talos
   # Required. Human-readable name.
   displayName: Talos (Oslo)
-  # Required. Version of the provider operator or platform.
-  version: v1.13.10
+  # Required. Version of the provider operator (not of the OS it installs).
+  version: v0.2.2
   # Required. Region this provider serves.
   region: oslo
   # Optional. Zones available for placement.
@@ -27,8 +27,11 @@ spec:
   # Optional. Free-form provider metadata shown upstream.
   config:
     supportedKubernetesVersions: v1.31,v1.32,v1.33
+    # OS versions this operator can render (its Talos library, main proposal §6.8); others are
+    # Accepted=False, reason=UnsupportedVersion. v1.14 needs a Talos library >= v1.14 (today: v1.13.12).
+    supportedOSVersions: v1.12,v1.13,v1.14
 status:
-  # Pending | Ready | Failed | Offline.
+  # Pending | Ready | Failed | Offline. For display; consumers act on the Ready condition (§9).
   phase: Ready
   message: ""
   # Nodes managed by this provider.
@@ -44,5 +47,5 @@ metadata:
 spec:
   providerType: talos
   displayName: Talos
-  version: v1.13.10
+  version: v0.2.2
   region: oslo

@@ -1,0 +1,25 @@
+# KubevirtMachineParameters (kubevirt.vitistack.io/v1alpha3) — KubeVirt machine provider parameters.
+# Provider kind: defined and shipped by kubevirt-operator. Written by platform admins, referenced by a
+# MachineClass. Responsible controller: kubevirt-operator (sets Accepted). Every field has a default.
+
+apiVersion: kubevirt.vitistack.io/v1alpha3
+kind: KubevirtMachineParameters
+metadata:
+  name: gpu
+spec:
+  storageClassName: ceph-rbd            # default: the backend's default storage class
+  cpuModel: host-passthrough            # default: host-model
+  dedicatedCPUs: true                   # default: false
+  firmware: { type: efi }               # default: efi
+  hostDevices:
+    - { name: gpu0, deviceName: nvidia.com/A100 }
+  nodeSelector: { node-role.kubernetes.io/gpu: "" }
+  tolerations:
+    - { key: gpu, operator: Exists, effect: NoSchedule }
+  evictionStrategy: LiveMigrate         # default: LiveMigrate
+  # Bootstrap data formats this provider delivers; others give InfrastructureReady=False (README §8.2).
+  supportedBootstrapFormats: [nocloud, configDrive]   # default: [nocloud]
+status:
+  observedGeneration: 1
+  conditions:
+    - { type: Accepted, status: "True", reason: Accepted, observedGeneration: 1 }

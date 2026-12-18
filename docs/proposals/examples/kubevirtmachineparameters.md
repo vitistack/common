@@ -37,6 +37,8 @@ spec:
   tolerations:
     - { key: gpu, operator: Exists, effect: NoSchedule }
   # Bootstrap data formats this provider can deliver; checked against TalosMachineConfig.status.dataFormat.
+  # Talos on KubeVirt uses the nocloud platform and format: the nocloud image reads the cloud-init disk
+  # and has a serial console (metal-booted VMs have neither).
   supportedBootstrapFormats: [nocloud, configDrive]
   # VM eviction strategy on backend node maintenance: LiveMigrate | External | None.
   evictionStrategy: LiveMigrate

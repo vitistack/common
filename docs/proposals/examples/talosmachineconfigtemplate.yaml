@@ -40,8 +40,12 @@ spec:
         # addresses and routes for the machine (static: from its NetworkConfiguration; dhcp: none).
         links:
           - alias: net0
-            # Selector: mac (from Machine.status.hardware.interfaces) | driver | pciPath | any.
-            # "any" requires exactly one physical link and is refused on machines with more.
+            # Selector, resolved per machine when rendering:
+            #   mac: primary         first entry of Machine.status.hardware.interfaces
+            #   mac: { interface: N } entry N (0-based) of that list
+            #   mac: "52:54:…"        a fixed MAC
+            #   driver: virtio_net | pciPath: 0000:00:03.0
+            # A selector must match exactly one link on the machine; otherwise Rendered=False.
             select: { mac: primary }
             addressing: static
             mtu: 1500
@@ -63,7 +67,7 @@ spec:
         extraArgs: { max-pods: "110", rotate-server-certificates: "true" }
         # KubeletConfiguration fields merged into the generated config.
         extraConfig: { serializeImagePulls: false }
-        # Labels the kubelet registers the Node with.
+        # Node labels from the template; merged with the pool's labels (pool wins), §6.2.
         nodeLabels: { nvidia.com/gpu.present: "true" }
         # Host paths mounted into the kubelet.
         extraMounts:

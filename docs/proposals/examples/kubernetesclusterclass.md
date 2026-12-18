@@ -29,10 +29,15 @@ spec:
     kind: TalosClusterConfig
     name: standard
     namespace: platform
-  # Optional. Values applied by admission only when a cluster is created without them.
+  # Optional. Values applied by admission only when a cluster is created without them; changing them
+  # never changes existing clusters.
   defaults:
-    # OS version written into KubernetesCluster.spec.osVersion at creation; never changes existing clusters.
+    # Written into KubernetesCluster.spec.osVersion.
     osVersion: v1.13.10
+    # Written into KubernetesCluster.spec.network.pods and .services (immutable on the cluster).
+    network:
+      pods: [100.124.0.0/16]
+      services: [100.120.0.0/16]
   # Optional. Default OS config templates (§6.1).
   machineConfig:
     # Template kinds clusters of this class may reference; anything else gives Accepted=False.
@@ -57,7 +62,9 @@ status:
   # Generation of spec this status describes.
   observedGeneration: 2
   conditions:
-    # Accepted=False reasons: ProviderMismatch, ProviderNotAvailable, UnsupportedMachineConfigKind.
+    # Clusters of this class proceed only when Accepted=True (§9).
+    # Accepted=False reasons: ProviderMismatch, ProviderNotAvailable. (A template kind outside
+    # allowedKinds is reported on the cluster or NodePool that references it.)
     - type: Accepted
       status: "True"
       reason: Accepted

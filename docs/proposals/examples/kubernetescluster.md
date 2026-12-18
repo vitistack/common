@@ -48,8 +48,8 @@ spec:
         name: prod-a-worker
     # Optional. Each entry generates a NodePool named <cluster>-<pool> (§4.4).
     pools:
-      - # Required. Unique in the cluster; renaming = remove + add.
-        name: general
+      # Required. Unique in the cluster; renaming = remove + add.
+      - name: general
         # Required. MachineClass for this pool.
         machineClassName: medium
         # Set exactly one of replicas (Fixed: the cluster owns the size) or autoscaling.
@@ -139,11 +139,15 @@ metadata:
   name: dev-a
   namespace: tenant-a
 spec:
-  className: talos-standard
-  version: v1.33.2
+  provider: talos
   controlPlane:
     replicas: 1
     machineClassName: small
+  workers:
+    pools:
+      - name: general
+        machineClassName: medium
+        replicas: 3
   network:
     networkNamespaceName: tenant-a-net
 ```

@@ -27,6 +27,8 @@ spec:
   # How the image is delivered: virtualMedia | pxe.
   bootMethod: virtualMedia
   # Bootstrap data formats this provider can deliver; checked against the OS config's status.dataFormat.
+  # Talos on hardware usually uses the metal platform with kernelArgsURL (talos.config=); nocloud works
+  # with virtual media carrying a cloud-init disk.
   supportedBootstrapFormats: [nocloud, configDrive, kernelArgsURL]
   # Default reclaim policy for claimed hosts: Wipe | Retain.
   reclaimPolicy: Wipe

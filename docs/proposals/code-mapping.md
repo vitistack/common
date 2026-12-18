@@ -27,10 +27,10 @@ Paths are `repo/path#line` in the vitistack workspace.
 | Boot image | `Machine.spec.os` + annotations (`machine_manager.go#L43`, `#L85`) | OS config `status.image` | Low |
 | ISO cleanup | `vitistack.io/os-installed` annotation (`kubevirt-operator/internal/machine/vm/cdrom_manager.go#L45-L49`) | `OSConfigured` condition | Low |
 | Scale-down / deletion | `handleScaleDown` in cluster loop; kubevirt deletes VM immediately | Finalizer per party; VM deleted last | Medium |
-| Progress state | Secret flags + `configured_nodes` (`talos-operator/internal/services/talosstateservice/talos_state_service.go#L175`, `#L960`) | Conditions + per-node OS config status | High (§2.1) |
+| Progress state | Secret flags + `configured_nodes` (`talos-operator/internal/services/talosstateservice/talos_state_service.go#L175`, `#L960`) | Conditions + per-node OS config status | High (§2 #1) |
 | Cluster status | Unstructured updates, custom condition type (`talos-operator/internal/kubernetescluster/status/status_manager.go#L381`, `common/pkg/v1alpha1/kubernetesCluster.go#L251`) | One server-side-apply patch, `metav1.Condition` | Medium |
 | Upgrades | 18 annotations (`talos-operator/pkg/consts/consts.go#L204-L317`) | `spec.version` + status; `MachineOperation` | Medium, external impact |
-| Polling | 5 s requeue in both operators (`kubernetescluster_controller.go#L54`, `machine_controller.go#L184-L190`) | Event-driven | High for kubevirt (§2.6) |
+| Polling | 5 s requeue in both operators (`kubernetescluster_controller.go#L54`, `machine_controller.go#L184-L190`) | Event-driven | High for kubevirt (§2 #6) |
 
 ## 2. Hard to migrate
 

@@ -43,6 +43,11 @@ spec:
     { group: talos.vitistack.io, kind: TalosMachineConfigTemplate, name: gpu, namespace: tenant-a }
   # Cluster secrets bundle (§7); read only by the OS provider.
   secretsRef: { name: prod-a-talos-secrets }
+  # From the pool or control plane (§6.2): Node labels and taints, rendered for the osVersion
+  # (machine.nodeLabels / registerWithTaints up to Talos 1.13, KubeNodeConfig from 1.14).
+  nodeLabels: {}
+  nodeTaints:
+    - { key: gpu, value: "true", effect: NoSchedule }
   # Copied from the template's spec.template.spec (see talosmachineconfigtemplate.md).
   image:
     factory: factory.talos.dev
@@ -51,12 +56,13 @@ spec:
     extraKernelArgs: [console=ttyS1,115200]
   install: { diskSelector: { size: ">= 100GB", type: ssd }, wipe: false }
   network:
+    # Resolved by the OS provider against Machine.status.hardware.interfaces when rendering.
     links:
       - { alias: net0, select: { mac: primary }, addressing: static, mtu: 1500 }
-  kernel: { modules: [{ name: nvidia }, { name: nvidia_uvm }] }
+  kernel: { modules: [{ name: nvidia }, { name: nvidia_uvm }, { name: nvidia_drm }, { name: nvidia_modeset }], sysctls: { net.core.bpf_jit_harden: "1" } }
   kubelet: { nodeLabels: { nvidia.com/gpu.present: "true" } }
   registries: { mirrors: { docker.io: { endpoints: ["https://registry.internal/v2/docker.io"] } } }
-  time: { servers: [ntp1.internal] }
+  time: { servers: [ntp1.internal, ntp2.internal] }
   configPatches: []
 status:
   observedGeneration: 1

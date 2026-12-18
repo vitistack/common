@@ -1,6 +1,6 @@
 # KubernetesCluster (vitistack.io/v1alpha3)
 # Scope: namespace. Spec: user. Status: cluster provider; status.workers: topology controller.
-# A Kubernetes cluster. Contains nothing provider-specific. Main proposal §4.2.
+# A Kubernetes cluster. Contains nothing provider-specific. Main proposal §4.2, §4.2.1. Generic: defined in common.
 # Owns: generated NodePools, control-plane Machines, cluster Secrets.
 
 # --- Full specification ---------------------------------------------------
@@ -66,22 +66,24 @@ spec:
         # Optional. Taints added to the Nodes.
         taints:
           - { key: gpu, value: "true", effect: NoSchedule }
-        # Optional pins; unset follows spec.version / spec.osVersion (§10.4).
+        # Optional pins; unset follows spec.version / spec.osVersion (§10.1). A canary would pin this
+        # pool alone, e.g. osVersion: v1.14.0, before spec.osVersion is raised.
         version: v1.33.2
-        osVersion: v1.14.0
   network:
     # Required. NetworkNamespace the Machines are attached to.
     networkNamespaceName: tenant-a-net
-    # Pod and Service CIDRs. Immutable.
-    pods: 10.244.0.0/16
-    services: 10.96.0.0/12
-  # Optional. Replaces the class parametersRef; same namespace.
+    # Pod and Service CIDRs, one IPv4 and optionally one IPv6 prefix each. Defaulted from the class
+    # at creation; immutable.
+    pods: [100.124.0.0/16]
+    services: [100.120.0.0/16]
+  # Optional. Replaces the class parametersRef (provider parameters, e.g. TalosClusterConfig); same namespace.
   parametersRef:
     group: talos.vitistack.io
     kind: TalosClusterConfig
     name: prod-a
 status:
   observedGeneration: 12
+  # Values below are for display; controllers act only on the conditions at the end (§9).
   # Lowest Kubernetes and OS versions on the control plane.
   version: v1.33.2
   osVersion: v1.13.10

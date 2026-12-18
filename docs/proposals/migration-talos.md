@@ -87,7 +87,7 @@ Each step is releasable on its own and keeps existing clusters working.
 | 5 | **Cluster loop moves state to status**: one-time import of Secret flags and `configured_nodes` into `KubernetesCluster.status` and `TalosMachineConfig` objects for existing Machines; observed versions and `appliedHash` from each node's running config (as talos-config-dump collects it), not from Secret keys or annotations; cleanup finalizer on Machines; standard Secret names | Migrated automatically; old flags kept read-only for one release for rollback | Secret holds only credentials |
 | 6 | **`TalosClusterConfig` and classes**: create `talos-standard` from current env vars and the tenant ConfigMap, translated into typed fields (§1.3); per-cluster settings found on nodes become version-bound `configPatches`; tokens move to Secrets; set `className` on existing clusters. The first re-render is a dry-run per node; then links by alias (887 nodes) and the gaps from §1.3 roll out per class | Migrated automatically | Per-cluster configuration, watched |
 | 7 | **Topology**: generic NodePool and topology controllers; convert `spec.topology.workers.nodePools` to `spec.workers.pools` (new API version with conversion) | Converted; generated NodePools adopt existing worker Machines by label | `/scale`, per-pool rollout |
-| 8 | **Upgrades via spec**: `spec.version` and Talos version in parameters drive upgrades; annotation path deprecated, then removed | Annotations honoured during deprecation | No commands in annotations |
+| 8 | **Upgrades via spec**: `spec.version` and `spec.osVersion` (pinnable per pool) drive upgrades; annotation path deprecated, then removed | Annotations honoured during deprecation | No commands in annotations |
 | 9 | **Remove legacy**: Talos shortcuts in kubevirt-operator, the global ConfigMap path, Secret flags, annotation handling | - | Target design reached |
 | 10 | **Split the OS provider** into its own operator when a second OS is added | - | Same contract, separate deployment |
 
@@ -95,7 +95,7 @@ Each step is releasable on its own and keeps existing clusters working.
 
 | Risk | Mitigation |
 |---|---|
-| Losing progress state during import (step 5) | Import is idempotent; old flags stay readable for one release; import result recorded as a `Migrated` condition |
+| Losing progress state during import (step 5) | Import is idempotent; old flags stay readable for one release; import result recorded as a `Migrated` condition on the KubernetesCluster (written by the cluster provider) |
 | Generated NodePools adopting the wrong Machines (step 7) | Adopt only Machines with matching cluster and pool labels and an owner reference to the cluster; dry-run report first |
 | New pre-boot path fails on some VMs (step 4) | Push fallback stays until step 9; per-class opt-in |
 | API version conversion (step 7) | Conversion webhook with round-trip tests before the new version becomes the storage version |
@@ -108,7 +108,7 @@ Each step is releasable on its own and keeps existing clusters working.
 
 | # | Question |
 |---|---|
-| 1 | New API version (`v1alpha2`) with conversion, or new resource names alongside the old ones? |
+| 1 | New API version (`v1alpha3`) with conversion, or new resource names alongside the old ones? |
 | 2 | How long do deprecated paths (annotations, Secret flags, push fallback) stay? |
 | 3 | Order of steps 6 and 7: classes before topology, or together? |
 | 4 | Does pbg `p-bgo-ek-viti-68ax` (no tenant patch) move to the standard, or keep its settings as a per-cluster override? |
