@@ -1,0 +1,54 @@
+# MachineProvider (vitistack.io/v1alpha3) — registration of one machine backend. Unchanged from today.
+# Written and reconciled by the provider operator (here kubevirt-operator); never by users or admins.
+# Describes one backend (e.g. one KubeVirt cluster) and is sent upstream. Carries no desired state
+# for machines. Referenced by MachineClass.spec.providerRef; the class is Accepted=False,
+# reason=ProviderNotAvailable, while this is not Ready.
+# Fields below are the subset of today's type that fits a registration.
+
+# --- Minimal ---------------------------------------------------------------
+apiVersion: vitistack.io/v1alpha3
+kind: MachineProvider
+metadata:
+  name: kubevirt-prod-1
+spec:
+  providerType: kubevirt
+  displayName: KubeVirt prod 1
+  region: oslo
+  authentication:
+    type: credentials
+    credentialsRef: { name: kubevirt-prod-1-kubeconfig, namespace: kubevirt-system }
+---
+# --- Full, with status ---------------------------------------------------------
+apiVersion: vitistack.io/v1alpha3
+kind: MachineProvider
+metadata:
+  name: kubevirt-prod-1
+spec:
+  providerType: kubevirt             # required; kubevirt | proxmox | …
+  displayName: KubeVirt prod 1 (Oslo A)   # required
+  region: oslo                       # required
+  zones: [oslo-a]
+  # Required. How the operator reaches the backend.
+  authentication:
+    type: credentials                # credentials | serviceAccount | instanceProfile | managedIdentity | certificate | token
+    credentialsRef: { name: kubevirt-prod-1-kubeconfig, namespace: kubevirt-system }
+  # What the backend can do, shown upstream.
+  capabilities:
+    maxMachines: 500
+    networkFeatures: [multus, sriov]
+    persistentVolumes: true
+  compute:
+    maxCPUs: 64
+    maxMemoryGB: 512
+    gpuSupport: true
+    gpuTypes: [nvidia-a100]
+  # Free-form metadata.
+  config:
+    storageClass: ceph-rbd
+status:
+  # For display; controllers act on the Ready condition.
+  phase: Ready                       # Pending | Ready | Failed | Offline
+  message: ""
+  activeMachines: 118
+  conditions:
+    - { type: Ready, status: "True", reason: BackendReachable }

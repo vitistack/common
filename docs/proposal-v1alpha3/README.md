@@ -32,17 +32,17 @@ Three kinds of provider, which can be combined:
 
 | Resource | Scope | Written by | Responsible controller | Kind |
 |---|---|---|---|---|
-| `KubernetesCluster` | Namespace | Consumer | Cluster provider of its class | Generic |
-| `KubernetesClusterClass` | Cluster | Platform admin | Cluster provider named in the class | Generic |
-| `MachineSet` | Namespace | MachineSet controller, from the cluster's pools | MachineSet controller, run by the cluster's provider (§3.1) | Generic |
-| `Machine` | Namespace | MachineSet controller (workers), cluster provider (control plane) | Machine provider of its `MachineClass` | Generic |
-| `MachineClass` | Cluster | Platform admin | Machine provider named in the class | Generic |
-| Cluster provider parameters, e.g. `TalosClusterConfig` | Cluster | Platform admin | That cluster provider | Provider |
-| Bootstrap config template, e.g. `TalosConfigTemplate` | Cluster | Platform admin | – (read by whoever creates Machines) | Provider |
-| Bootstrap config, e.g. `TalosConfig` | Namespace | Whoever creates the Machine | That bootstrap provider | Provider |
-| Machine provider parameters, e.g. `KubevirtMachineParameters` | Cluster | Platform admin | That machine provider | Provider |
-| `MachineOperation` | Namespace | Platform admin | Machine provider of the target Machine (§8.5) | Generic |
-| `KubernetesProvider`, `MachineProvider` | Cluster | Provider operator | Provider operator | Unchanged from today |
+| [`KubernetesCluster`](examples/kubernetescluster.yaml) | Namespace | Consumer | Cluster provider of its class | Generic |
+| [`KubernetesClusterClass`](examples/kubernetesclusterclass.yaml) | Cluster | Platform admin | Cluster provider named in the class | Generic |
+| [`MachineSet`](examples/machineset.yaml) | Namespace | MachineSet controller, from the cluster's pools | MachineSet controller, run by the cluster's provider (§3.1) | Generic |
+| [`Machine`](examples/machine.yaml) | Namespace | MachineSet controller (workers), cluster provider (control plane) | Machine provider of its `MachineClass` | Generic |
+| [`MachineClass`](examples/machineclass.yaml) | Cluster | Platform admin | Machine provider named in the class | Generic |
+| Cluster provider parameters, e.g. [`TalosClusterConfig`](examples/providers/talos/talosclusterconfig.yaml) | Cluster | Platform admin | That cluster provider | Provider |
+| Bootstrap config template, e.g. [`TalosConfigTemplate`](examples/providers/talos/talosconfigtemplate.yaml) | Cluster | Platform admin | – (read by whoever creates Machines) | Provider |
+| Bootstrap config, e.g. [`TalosConfig`](examples/providers/talos/talosconfig.yaml) | Namespace | Whoever creates the Machine | That bootstrap provider | Provider |
+| Machine provider parameters, e.g. [`KubevirtMachineParameters`](examples/providers/kubevirt/kubevirtmachineparameters.yaml) | Cluster | Platform admin | That machine provider | Provider |
+| [`MachineOperation`](examples/machineoperation.yaml) | Namespace | Platform admin | Machine provider of the target Machine (§8.5) | Generic |
+| [`KubernetesProvider`](examples/kubernetesprovider.yaml), [`MachineProvider`](examples/machineprovider.yaml) | Cluster | Provider operator | Provider operator | Unchanged from today |
 
 ### 3.1 Generic components
 
