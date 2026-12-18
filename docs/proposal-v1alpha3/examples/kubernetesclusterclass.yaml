@@ -35,7 +35,7 @@ status:
   conditions:
     # Cluster provider. False reasons: ProviderNotAvailable, ParametersNotFound, TemplateNotFound, InvalidDefaults.
     - { type: Accepted,       status: "True", reason: Accepted,  observedGeneration: 3 }
-    # Bootstrap provider. Decides whether MachineSets update Machines in place (README §7.2).
+    # Bootstrap provider. Decides whether NodePools update Machines in place (README §7.2).
     - { type: InPlaceUpdates, status: "True", reason: Supported, observedGeneration: 3 }
 ---
 # --- A managed service: no machines, no bootstrap -----------------------------
