@@ -32,17 +32,17 @@ Three kinds of provider, which can be combined:
 
 | Resource | Scope | Written by | Responsible controller | Kind |
 |---|---|---|---|---|
-| [`KubernetesCluster`](examples/kubernetescluster.yaml) | Namespace | Consumer | Cluster provider of its class | Generic |
-| [`KubernetesClusterClass`](examples/kubernetesclusterclass.yaml) | Cluster | Platform admin | Cluster provider named in the class | Generic |
-| [`MachineSet`](examples/machineset.yaml) | Namespace | MachineSet controller, from the cluster's pools | MachineSet controller, run by the cluster's provider (§3.1) | Generic |
-| [`Machine`](examples/machine.yaml) | Namespace | MachineSet controller (workers), cluster provider (control plane) | Machine provider of its `MachineClass` | Generic |
-| [`MachineClass`](examples/machineclass.yaml) | Cluster | Platform admin | Machine provider named in the class | Generic |
-| Cluster provider parameters, e.g. [`TalosClusterConfig`](examples/providers/talos/talosclusterconfig.yaml) | Cluster | Platform admin | That cluster provider | Provider |
-| Bootstrap config template, e.g. [`TalosConfigTemplate`](examples/providers/talos/talosconfigtemplate.yaml) | Cluster | Platform admin | – (read by whoever creates Machines) | Provider |
-| Bootstrap config, e.g. [`TalosConfig`](examples/providers/talos/talosconfig.yaml) | Namespace | Whoever creates the Machine | That bootstrap provider | Provider |
-| Machine provider parameters, e.g. [`KubevirtMachineParameters`](examples/providers/kubevirt/kubevirtmachineparameters.yaml) | Cluster | Platform admin | That machine provider | Provider |
-| [`MachineOperation`](examples/machineoperation.yaml) | Namespace | Platform admin | Machine provider of the target Machine (§8.5) | Generic |
-| [`KubernetesProvider`](examples/kubernetesprovider.yaml), [`MachineProvider`](examples/machineprovider.yaml) | Cluster | Provider operator | Provider operator | Unchanged from today |
+| [`KubernetesCluster`](examples/kubernetescluster.md) | Namespace | Consumer | Cluster provider of its class | Generic |
+| [`KubernetesClusterClass`](examples/kubernetesclusterclass.md) | Cluster | Platform admin | Cluster provider named in the class | Generic |
+| [`MachineSet`](examples/machineset.md) | Namespace | MachineSet controller, from the cluster's pools | MachineSet controller, run by the cluster's provider (§3.1) | Generic |
+| [`Machine`](examples/machine.md) | Namespace | MachineSet controller (workers), cluster provider (control plane) | Machine provider of its `MachineClass` | Generic |
+| [`MachineClass`](examples/machineclass.md) | Cluster | Platform admin | Machine provider named in the class | Generic |
+| Cluster provider parameters, e.g. [`TalosClusterConfig`](examples/providers/talos/talosclusterconfig.md) | Cluster | Platform admin | That cluster provider | Provider |
+| Bootstrap config template, e.g. [`TalosConfigTemplate`](examples/providers/talos/talosconfigtemplate.md) | Cluster | Platform admin | – (read by whoever creates Machines) | Provider |
+| Bootstrap config, e.g. [`TalosConfig`](examples/providers/talos/talosconfig.md) | Namespace | Whoever creates the Machine | That bootstrap provider | Provider |
+| Machine provider parameters, e.g. [`KubevirtMachineParameters`](examples/providers/kubevirt/kubevirtmachineparameters.md) | Cluster | Platform admin | That machine provider | Provider |
+| [`MachineOperation`](examples/machineoperation.md) | Namespace | Platform admin | Machine provider of the target Machine (§8.5) | Generic |
+| [`KubernetesProvider`](examples/kubernetesprovider.md), [`MachineProvider`](examples/machineprovider.md) | Cluster | Provider operator | Provider operator | Unchanged from today |
 
 ### 3.1 Generic components
 
@@ -121,7 +121,7 @@ spec:
 
 The spec holds no provider settings. They come from the class (§6).
 
-Consumers read the `Ready` condition and the kubeconfig Secret named in `status.kubeconfigSecretName` ([example](examples/kubernetescluster.yaml)).
+Consumers read the `Ready` condition and the kubeconfig Secret named in `status.kubeconfigSecretName` ([example](examples/kubernetescluster.md)).
 
 ## 5. Defaults
 
@@ -132,7 +132,7 @@ Consumers read the `Ready` condition and the kubeconfig Secret named in `status.
 
 ## 6. Classes
 
-A `KubernetesClusterClass` selects the providers and holds the defaults ([example](examples/kubernetesclusterclass.yaml)):
+A `KubernetesClusterClass` selects the providers and holds the defaults ([example](examples/kubernetesclusterclass.md)):
 
 | Field | Holds |
 |---|---|
@@ -143,11 +143,11 @@ A `KubernetesClusterClass` selects the providers and holds the defaults ([exampl
 
 **Choosing a class.** Consumers may set `className` to any class whose `allowedNamespaces` matches their namespace; otherwise admission rejects the cluster (`ClassNotAllowed`). Consumers can list classes (they hold no secrets), so a portal or CLI can show the choices. `className` is immutable: another class means another cluster.
 
-A `MachineClass` selects the machine provider and the machine size ([example](examples/machineclass.yaml)). A managed-service cluster provider maps machine class names to its own sizes through its parameters.
+A `MachineClass` selects the machine provider and the machine size ([example](examples/machineclass.md)). A managed-service cluster provider maps machine class names to its own sizes through its parameters.
 
 ## 7. Pools: `MachineSet`
 
-One `MachineSet` per pool, created by the generic MachineSet controller from `KubernetesCluster.spec.nodePools` and owned by the cluster ([example](examples/machineset.yaml)). Consumers don't write it. Managed-service clusters have none: their provider maps pools to its own node pools.
+One `MachineSet` per pool, created by the generic MachineSet controller from `KubernetesCluster.spec.nodePools` and owned by the cluster ([example](examples/machineset.md)). Consumers don't write it. Managed-service clusters have none: their provider maps pools to its own node pools.
 
 ### 7.1 Creating Machines
 
@@ -174,7 +174,7 @@ The MachineSet hashes what its Machines are created from: machine class, bootstr
 
 ### 8.1 Machine
 
-Created by the MachineSet controller (workers) or the cluster provider (control planes). Immutable: a changed Machine is replaced. Consumers never see it ([example](examples/machine.yaml)).
+Created by the MachineSet controller (workers) or the cluster provider (control planes). Immutable: a changed Machine is replaced. Consumers never see it ([example](examples/machine.md)).
 
 ```yaml
 spec:
@@ -203,7 +203,7 @@ The machine provider boots on `BootstrapReady=True` and needs nothing else from 
 
 The class names one bootstrap config template for control planes and one for workers. Whoever creates a Machine copies the template's spec into a new bootstrap config and adds the per-machine fields: cluster, role, versions, labels and taints of the pool.
 
-Templates hold no versions; versions come from the cluster or pool. A bootstrap provider renders the template for the version it is given, so one template serves every version. For Talos this matters because settings move between config documents from release to release; see [examples/providers/talos/talosconfigtemplate.yaml](examples/providers/talos/talosconfigtemplate.yaml).
+Templates hold no versions; versions come from the cluster or pool. A bootstrap provider renders the template for the version it is given, so one template serves every version. For Talos this matters because settings move between config documents from release to release; see [`TalosConfigTemplate`](examples/providers/talos/talosconfigtemplate.md).
 
 ### 8.4 Who does what
 
@@ -219,7 +219,7 @@ Templates hold no versions; versions come from the cluster or pool. A bootstrap 
 
 ### 8.5 One-off actions: `MachineOperation`
 
-Platform admins act on machines through Kubernetes, so they need no provider credentials (KubeVirt access, talosconfig) for basic operations. Every action is an object, so it is recorded in the Kubernetes audit log. Consumers can't create them ([example](examples/machineoperation.yaml)).
+Platform admins act on machines through Kubernetes, so they need no provider credentials (KubeVirt access, talosconfig) for basic operations. Every action is an object, so it is recorded in the Kubernetes audit log. Consumers can't create them ([example](examples/machineoperation.md)).
 
 | `type` | Done by | Notes |
 |---|---|---|
