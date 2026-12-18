@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-18 |
+| **Amended** | 2026-12-18: pools split into `NodePool` and `MachineSet`, as Deployment and ReplicaSet (§7, §13) |
 | **Affects** | `common` and every provider operator |
 
 ## 1. Goals
@@ -34,7 +35,8 @@ Three kinds of provider, which can be combined:
 |---|---|---|---|---|
 | [`KubernetesCluster`](examples/kubernetescluster.md) | Namespace | Consumer | Cluster provider of its class | Generic |
 | [`KubernetesClusterClass`](examples/kubernetesclusterclass.md) | Cluster | Platform admin | Cluster provider named in the class | Generic |
-| [`MachineSet`](examples/machineset.md) | Namespace | MachineSet controller, from the cluster's pools | MachineSet controller, run by the cluster's provider (§3.1) | Generic |
+| [`NodePool`](examples/nodepool.md) | Namespace | NodePool controller, from the cluster's pools; autoscaler (`/scale`) | NodePool controller, run by the cluster's provider (§3.1) | Generic |
+| [`MachineSet`](examples/machineset.md) | Namespace | NodePool controller | MachineSet controller, run by the cluster's provider (§3.1) | Generic |
 | [`Machine`](examples/machine.md) | Namespace | MachineSet controller (workers), cluster provider (control plane) | Machine provider of its `MachineClass` | Generic |
 | [`MachineClass`](examples/machineclass.md) | Cluster | Platform admin | Machine provider named in the class | Generic |
 | Cluster provider parameters, e.g. [`TalosClusterConfig`](examples/providers/talos/talosclusterconfig.md) | Cluster | Platform admin | That cluster provider | Provider |
@@ -46,14 +48,15 @@ Three kinds of provider, which can be combined:
 
 ### 3.1 Generic components
 
-Two components belong to no provider. Their code is a library in `common`; **each cluster provider runs them for its own clusters**:
+Three components belong to no provider. Their code is a library in `common`; **each cluster provider runs them for its own clusters**:
 
 | Component | Job | Run by |
 |---|---|---|
 | Admission webhook | Copies class defaults into new clusters and validates them (§5) | Every cluster provider |
-| MachineSet controller | Creates the MachineSets for a cluster's pools, and creates, scales and rolls their Machines (§7) | Cluster providers that use machines |
+| NodePool controller | Creates a NodePool for each of a cluster's pools, and rolls each pool out through MachineSets (§7) | Cluster providers that use machines |
+| MachineSet controller | Creates and deletes a MachineSet's Machines and their bootstrap configs (§7.1) | Cluster providers that use machines |
 
-- **Routing:** each provider registers its webhook with a `matchConditions` rule on `spec.className`, listing the classes it owns (from its Helm values). It receives only its own clusters, so a provider that is down blocks only its own clusters. Its MachineSet controller reconciles only MachineSets of its own clusters (label `vitistack.io/cluster-provider`).
+- **Routing:** each provider registers its webhook with a `matchConditions` rule on `spec.className`, listing the classes it owns (from its Helm values). It receives only its own clusters, so a provider that is down blocks only its own clusters. Its NodePool and MachineSet controllers reconcile only objects of its own clusters (label `vitistack.io/cluster-provider`).
 - **Default class:** a static default on `spec.className` in the `KubernetesCluster` CRD, set from a Helm value when `common`'s CRDs are installed. No webhook has to decide it (§5).
 - **Versions:** providers may run different versions of the library. The library ships contract tests that every provider runs in CI, so pools behave the same for every provider.
 
@@ -67,7 +70,8 @@ flowchart LR
   KC -->|class| KCC[KubernetesClusterClass]
   KCC -->|cluster provider parameters| CPP[e.g. TalosClusterConfig]
   KCC -->|bootstrap templates| BT[e.g. TalosConfigTemplate]
-  KC -->|owns, one per pool| MS[MachineSet]
+  KC -->|owns, one per pool| NP[NodePool]
+  NP -->|owns, a new one per replace rollout| MS[MachineSet]
   KC -->|owns, control plane| M[Machine]
   MS -->|owns| M
   M -->|bootstrap| BC[e.g. TalosConfig]
@@ -145,30 +149,41 @@ A `KubernetesClusterClass` selects the providers and holds the defaults ([exampl
 
 A `MachineClass` selects the machine provider and the machine size ([example](examples/machineclass.md)). A managed-service cluster provider maps machine class names to its own sizes through its parameters.
 
-## 7. Pools: `MachineSet`
+## 7. Pools: `NodePool` and `MachineSet`
 
-One `MachineSet` per pool, created by the generic MachineSet controller from `KubernetesCluster.spec.nodePools` and owned by the cluster ([example](examples/machineset.md)). Consumers don't write it. Managed-service clusters have none: their provider maps pools to its own node pools.
+A pool is a group of identical worker Machines. Each entry in `KubernetesCluster.spec.nodePools` becomes one `NodePool`, owned by the cluster ([example](examples/nodepool.md)). A NodePool keeps its Machines in `MachineSet`s, as a Deployment does with ReplicaSets: changes that need new Machines roll out through a new MachineSet ([example](examples/machineset.md)). Consumers write neither. Managed-service clusters have none: their provider maps pools to its own node pools.
+
+| Kind | Like | Job |
+|---|---|---|
+| `NodePool` | Deployment | The pool's size (`/scale`), its rollout strategy, and which MachineSet is current |
+| `MachineSet` | ReplicaSet | Keeps `replicas` Machines from one template |
 
 ### 7.1 Creating Machines
 
-For each Machine, the MachineSet controller creates the bootstrap config from the class's worker template (§8), then the Machine referring to it.
+The NodePool hashes its template: machine class, bootstrap template and its generation, versions, labels and taints. MachineSets are named `<cluster>-<pool>-<random>`. The hash is a label on each MachineSet and its Machines; the NodePool's current MachineSet is the one with its hash.
+
+For each missing Machine, the MachineSet controller creates the bootstrap config from the class's worker template (§8), then the Machine referring to it. With too many Machines, it deletes those that aren't `Ready` first, then the oldest. Deleting a Machine drains its Node first (§8.4).
 
 ### 7.2 Rolling updates
 
-The MachineSet hashes what its Machines are created from: machine class, bootstrap template and its generation, versions, labels and taints. Machines carry the hash as a label. When the hash changes:
+When the hash changes:
 
 | Change | How it is applied |
 |---|---|
-| Versions, bootstrap settings, labels, taints, if the bootstrap provider reports `InPlaceUpdates=True` on the class | In place: the MachineSet updates each Machine's bootstrap config; the bootstrap provider applies it |
-| Machine class, or anything when in-place isn't supported | Replace: create a new Machine, wait for `Ready`, drain and delete an old one |
+| Versions, bootstrap settings, labels, taints, if the bootstrap provider reports `InPlaceUpdates=True` on the class | In place, in the same MachineSet: the NodePool controller updates the MachineSet's template and hash; the MachineSet controller updates each Machine's bootstrap config and hash label; the bootstrap provider applies it |
+| Machine class, or anything when in-place isn't supported | Replace, through a new MachineSet: the NodePool controller creates it with the new template, scales it up, waits for its Machines to be `Ready`, and scales the old one down |
 
-`strategy.maxUnavailable` and `strategy.maxSurge` limit the rollout, as in a Deployment. A MachineSet waits for its cluster's `ControlPlaneUpgraded=True` before taking a new Kubernetes version (§11.2).
+- `strategy.maxSurge` and `strategy.maxUnavailable` on the NodePool limit the rollout, as in a Deployment. In place, the MachineSet controller reads `maxUnavailable` from its NodePool.
+- The NodePool writes its MachineSets' `replicas` and `template`; nothing else does. During a replace, the MachineSet sizes show the rollout's progress.
+- A MachineSet that reaches zero replicas is deleted. There is no revision history: going back is a spec change and rolls out like any other.
+- A NodePool waits for its cluster's `ControlPlaneUpgraded=True` before taking a new Kubernetes version (§11.2).
 
 ### 7.3 Scaling
 
-- `MachineSet` has a `/scale` subresource. `kubectl scale`, and autoscalers that use `/scale`, work per pool.
-- Fixed pool: `KubernetesCluster.spec.nodePools[].replicas` is copied into the MachineSet; the cluster owns the size.
-- Autoscaled pool: the MachineSet's `replicas` belongs to the autoscaler, within the cluster's `minReplicas` and `maxReplicas`. It is never written back to the cluster.
+- `NodePool` has a `/scale` subresource. `kubectl scale`, and autoscalers that use `/scale`, work per pool, also during a rollout.
+- Fixed pool: `KubernetesCluster.spec.nodePools[].replicas` is copied into the NodePool; the cluster owns the size.
+- Autoscaled pool: the NodePool's `replicas` belongs to the autoscaler, within the cluster's `minReplicas` and `maxReplicas`. It is never written back to the cluster.
+- A size change during a rollout: growth goes to the new MachineSet; shrinking removes old Machines first.
 
 ## 8. Machines and bootstrap
 
@@ -287,14 +302,14 @@ Classes default versions only for new clusters. Templates and parameters hold no
 ### 11.2 Order
 
 1. The cluster provider upgrades the control plane one Machine at a time, then sets `ControlPlaneUpgraded=True`.
-2. MachineSets without a pin roll after that (§7.2).
+2. NodePools without a pin roll after that (§7.2).
 3. An OS and a Kubernetes change together: OS first, then Kubernetes.
 4. Pools are never on a newer Kubernetes version than the control plane, nor more than three minor versions older. A pin that breaks this is rejected at admission.
 5. A version the cluster or bootstrap provider can't handle gives `Accepted=False, reason=UnsupportedVersion` and no rollout.
 
 ## 12. Conditions on `KubernetesCluster`
 
-Written by the cluster provider, except `WorkersReady` (MachineSet controller).
+Written by the cluster provider, except `WorkersReady` (NodePool controller).
 
 | Condition | True when |
 |---|---|
@@ -303,7 +318,7 @@ Written by the cluster provider, except `WorkersReady` (MachineSet controller).
 | `ControlPlaneInitialized` | The control plane was initialized (once) |
 | `ControlPlaneReady` | All control planes are healthy |
 | `ControlPlaneUpgraded` | All control planes run the desired versions |
-| `WorkersReady` | Every MachineSet has all Machines `Ready` and up to date |
+| `WorkersReady` | Every NodePool has all Machines `Ready` and up to date |
 | `Upgrading` | Some Machine isn't at its desired versions |
 | `Ready` | `ControlPlaneReady` and `WorkersReady` |
 
@@ -314,7 +329,8 @@ Each decision, and the alternative it replaced:
 | Alternative considered | Decision | Why |
 |---|---|---|
 | Consumers write `KubernetesCluster`, standalone `NodePool`, `MachineOperation`, per-cluster parameters and templates | Consumers write only `KubernetesCluster` | Goal 1 |
-| `NodePool` (generated or standalone), separate topology and NodePool controllers | `MachineSet` per pool, generated only; one MachineSet controller, from a library in `common`, run by each cluster provider | Standalone pools are a second consumer API; one controller is enough for generation and rollout |
+| Standalone `NodePool` written by consumers | `NodePool` generated only, from `KubernetesCluster.spec.nodePools` | Standalone pools are a second consumer API |
+| One `MachineSet` per pool that rolls its own Machines (accepted first, amended) | A `NodePool` per pool, replacing Machines through a new `MachineSet` and updating in place within the current one; both controllers from a library in `common`, run by each cluster provider | The Deployment and ReplicaSet split: old and new Machines are in separate sets, the pool's `/scale` stays put during a rollout, and progress shows as MachineSet sizes |
 | Class may default the OS version only | Class defaults every consumer field | Goal 2 |
 | Template references overridable per cluster and per pool | Class only | Consumers don't write provider settings; a cluster needing other settings uses another class |
 | OS config contract (`TalosMachineConfig`, `TalosMachineConfigTemplate`) | Kept as the bootstrap contract, with a shorter status | Needed to combine machine and bootstrap providers freely |

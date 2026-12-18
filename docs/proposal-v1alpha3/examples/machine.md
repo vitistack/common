@@ -32,9 +32,9 @@ metadata:
     vitistack.io/cluster: prod-a
     vitistack.io/pool: gpu                     # absent on control planes
     vitistack.io/role: worker                  # controlplane | worker
-    vitistack.io/template-hash: 5f7c9d         # set by the MachineSet (README §7.2)
+    vitistack.io/template-hash: 5f7c9d         # the template hash of its MachineSet (README §7.1)
   ownerReferences:
-    - { apiVersion: vitistack.io/v1alpha3, kind: MachineSet, name: prod-a-gpu, uid: 0b6f…, controller: true }
+    - { apiVersion: vitistack.io/v1alpha3, kind: MachineSet, name: prod-a-gpu-9tq8m, uid: 0b6f…, controller: true }
   finalizers:
     - talos.vitistack.io/node-cleanup          # cluster provider: drain, remove from the control plane
     - kubevirt.vitistack.io/vm                 # machine provider: delete the VM; removed last

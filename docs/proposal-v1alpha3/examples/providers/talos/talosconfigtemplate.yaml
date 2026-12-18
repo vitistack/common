@@ -1,6 +1,6 @@
 # TalosConfigTemplate (talos.vitistack.io/v1alpha3) — Talos bootstrap config template.
 # Provider kind: defined and shipped by talos-operator. Written by platform admins, referenced by a class.
-# Read when Machines are created; changes roll out through the MachineSets (README §7.2).
+# Read when Machines are created; changes roll out through the NodePools (README §7.2).
 # Holds no versions. The Talos bootstrap provider renders it for each Machine's Talos version: Talos
 # moves settings between config documents across releases (network 1.12, KubeSpan 1.13, Kubernetes
 # 1.14), so fields are intent, read back after rendering, and patches declare their Talos versions.

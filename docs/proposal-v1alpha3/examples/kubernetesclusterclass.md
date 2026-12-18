@@ -17,7 +17,7 @@
 
 - The default class is not marked here: the `KubernetesCluster` CRD defaults `spec.className`.
 - `allowedNamespaces` limits which namespaces may use the class; default: all.
-- `InPlaceUpdates` is set by the bootstrap provider and decides whether MachineSets update Machines in place.
+- `InPlaceUpdates` is set by the bootstrap provider and decides whether NodePools update Machines in place.
 - A managed-service class has no bootstrap section and no machines.
 
 ## A cluster provider that uses machines (here Talos on KubeVirt)
@@ -54,7 +54,7 @@ status:
   conditions:
     # Cluster provider. False reasons: ProviderNotAvailable, ParametersNotFound, TemplateNotFound, InvalidDefaults.
     - { type: Accepted,       status: "True", reason: Accepted,  observedGeneration: 3 }
-    # Bootstrap provider. Decides whether MachineSets update Machines in place (README §7.2).
+    # Bootstrap provider. Decides whether NodePools update Machines in place (README §7.2).
     - { type: InPlaceUpdates, status: "True", reason: Supported, observedGeneration: 3 }
 ```
 
