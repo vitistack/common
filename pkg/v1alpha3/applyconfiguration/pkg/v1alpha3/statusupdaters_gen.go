@@ -9,6 +9,66 @@ import (
 	apiv1alpha3 "github.com/vitistack/common/pkg/v1alpha3"
 )
 
+// KubernetesClusterStatusUpdater starts a status Patch for obj that holds the status
+// fieldManager already owns, so Apply keeps it. fieldManager must be the
+// client.FieldOwner later passed to Apply. See statusapply.For.
+func KubernetesClusterStatusUpdater(obj *apiv1alpha3.KubernetesCluster, fieldManager string) (*statusapply.Patch[*KubernetesClusterStatusApplyConfiguration], error) {
+	owned, err := ExtractKubernetesClusterStatus(obj, fieldManager)
+	if err != nil {
+		return nil, fmt.Errorf("extracting status of %s owned by %s: %w", obj.GetName(), fieldManager, err)
+	}
+	status := owned.Status
+	if status == nil {
+		status = KubernetesClusterStatus()
+	}
+	return statusapply.For(obj, status), nil
+}
+
+// KubernetesClusterClassStatusUpdater starts a status Patch for obj that holds the status
+// fieldManager already owns, so Apply keeps it. fieldManager must be the
+// client.FieldOwner later passed to Apply. See statusapply.For.
+func KubernetesClusterClassStatusUpdater(obj *apiv1alpha3.KubernetesClusterClass, fieldManager string) (*statusapply.Patch[*KubernetesClusterClassStatusApplyConfiguration], error) {
+	owned, err := ExtractKubernetesClusterClassStatus(obj, fieldManager)
+	if err != nil {
+		return nil, fmt.Errorf("extracting status of %s owned by %s: %w", obj.GetName(), fieldManager, err)
+	}
+	status := owned.Status
+	if status == nil {
+		status = KubernetesClusterClassStatus()
+	}
+	return statusapply.For(obj, status), nil
+}
+
+// MachineStatusUpdater starts a status Patch for obj that holds the status
+// fieldManager already owns, so Apply keeps it. fieldManager must be the
+// client.FieldOwner later passed to Apply. See statusapply.For.
+func MachineStatusUpdater(obj *apiv1alpha3.Machine, fieldManager string) (*statusapply.Patch[*MachineStatusApplyConfiguration], error) {
+	owned, err := ExtractMachineStatus(obj, fieldManager)
+	if err != nil {
+		return nil, fmt.Errorf("extracting status of %s owned by %s: %w", obj.GetName(), fieldManager, err)
+	}
+	status := owned.Status
+	if status == nil {
+		status = MachineStatus()
+	}
+	return statusapply.For(obj, status), nil
+}
+
+// MachineSetStatusUpdater starts a status Patch for obj that holds the status
+// fieldManager already owns, so Apply keeps it. fieldManager must be the
+// client.FieldOwner later passed to Apply. See statusapply.For.
+func MachineSetStatusUpdater(obj *apiv1alpha3.MachineSet, fieldManager string) (*statusapply.Patch[*MachineSetStatusApplyConfiguration], error) {
+	owned, err := ExtractMachineSetStatus(obj, fieldManager)
+	if err != nil {
+		return nil, fmt.Errorf("extracting status of %s owned by %s: %w", obj.GetName(), fieldManager, err)
+	}
+	status := owned.Status
+	if status == nil {
+		status = MachineSetStatus()
+	}
+	return statusapply.For(obj, status), nil
+}
+
 // NetworkNamespaceStatusUpdater starts a status Patch for obj that holds the status
 // fieldManager already owns, so Apply keeps it. fieldManager must be the
 // client.FieldOwner later passed to Apply. See statusapply.For.

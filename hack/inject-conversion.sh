@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Injects the conversion-webhook wiring into the NetworkNamespace CRD *Helm
-# template* after controller-gen output has been copied into the chart.
+# Injects the conversion-webhook wiring into the CRD *Helm templates* of the
+# kinds with more than one served version (NetworkNamespace, KubernetesCluster,
+# Machine) after controller-gen output has been copied into the chart.
 #
 # controller-gen cannot emit spec.conversion (it doesn't know the Service
 # name/namespace, which are Helm release values), and `make gen-manifests`
@@ -16,16 +17,17 @@ set -euo pipefail
 #   - spec.conversion: strategy Webhook -> the conversion-webhook Service
 
 TEMPLATES_DIR=${1:-charts/vitistack-crds/templates}
-FILE="$TEMPLATES_DIR/vitistack.io_networknamespaces.yaml"
+
+for FILE in "$TEMPLATES_DIR"/vitistack.io_{networknamespaces,kubernetesclusters,machines}.yaml; do
 
 if [[ ! -f "$FILE" ]]; then
   echo "inject-conversion: $FILE not found, skipping" >&2
-  exit 0
+  continue
 fi
 
 if grep -q 'cert-manager.io/inject-ca-from' "$FILE"; then
   echo "inject-conversion: wiring already present in $FILE, skipping"
-  exit 0
+  continue
 fi
 
 awk '
@@ -55,3 +57,5 @@ awk '
 ' "$FILE" >"$FILE.tmp" && mv "$FILE.tmp" "$FILE"
 
 echo "inject-conversion: wired conversion webhook into $FILE"
+
+done

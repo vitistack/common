@@ -688,6 +688,423 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.23.0
+  name: kubernetesclusterclasses.vitistack.io
+spec:
+  group: vitistack.io
+  names:
+    kind: KubernetesClusterClass
+    listKind: KubernetesClusterClassList
+    plural: kubernetesclusterclasses
+    shortNames:
+    - kcc
+    singular: kubernetesclusterclass
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.clusterProvider.controllerName
+      name: Provider
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Accepted")].status
+      name: Accepted
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha3
+    schema:
+      openAPIV3Schema:
+        description: |-
+          KubernetesClusterClass selects a cluster's providers and holds the defaults
+          for new clusters. Platform admins write it.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: KubernetesClusterClassSpec is the class's providers and defaults.
+            properties:
+              allowedNamespaces:
+                description: |-
+                  AllowedNamespaces limits which namespaces may use the class. Empty
+                  allows all.
+                properties:
+                  matchExpressions:
+                    description: matchExpressions is a list of label selector requirements.
+                      The requirements are ANDed.
+                    items:
+                      description: |-
+                        A label selector requirement is a selector that contains values, a key, and an operator that
+                        relates the key and values.
+                      properties:
+                        key:
+                          description: key is the label key that the selector applies
+                            to.
+                          type: string
+                        operator:
+                          description: |-
+                            operator represents a key's relationship to a set of values.
+                            Valid operators are In, NotIn, Exists and DoesNotExist.
+                          type: string
+                        values:
+                          description: |-
+                            values is an array of string values. If the operator is In or NotIn,
+                            the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                            the values array must be empty. This array is replaced during a strategic
+                            merge patch.
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
+                      required:
+                      - key
+                      - operator
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  matchLabels:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                      map is equivalent to an element of matchExpressions, whose key field is "key", the
+                      operator is "In", and the values array contains only "value". The requirements are ANDed.
+                    type: object
+                type: object
+                x-kubernetes-map-type: atomic
+              bootstrap:
+                description: Bootstrap is absent for managed services, which have
+                  no Machines.
+                properties:
+                  controlPlane:
+                    description: BootstrapTemplate points at a bootstrap provider's
+                      template.
+                    properties:
+                      templateRef:
+                        description: |-
+                          ObjectReference names an object of any group and kind, e.g. a provider's
+                          parameters or bootstrap template. Namespaced objects are looked up in the
+                          referrer's namespace.
+                        properties:
+                          group:
+                            description: Group is the API group of the referenced
+                              object, e.g. talos.vitistack.io.
+                            minLength: 1
+                            type: string
+                          kind:
+                            description: Kind is the kind of the referenced object.
+                            minLength: 1
+                            type: string
+                          name:
+                            description: Name is the name of the referenced object.
+                            minLength: 1
+                            type: string
+                        required:
+                        - group
+                        - kind
+                        - name
+                        type: object
+                    required:
+                    - templateRef
+                    type: object
+                  workers:
+                    description: BootstrapTemplate points at a bootstrap provider's
+                      template.
+                    properties:
+                      templateRef:
+                        description: |-
+                          ObjectReference names an object of any group and kind, e.g. a provider's
+                          parameters or bootstrap template. Namespaced objects are looked up in the
+                          referrer's namespace.
+                        properties:
+                          group:
+                            description: Group is the API group of the referenced
+                              object, e.g. talos.vitistack.io.
+                            minLength: 1
+                            type: string
+                          kind:
+                            description: Kind is the kind of the referenced object.
+                            minLength: 1
+                            type: string
+                          name:
+                            description: Name is the name of the referenced object.
+                            minLength: 1
+                            type: string
+                        required:
+                        - group
+                        - kind
+                        - name
+                        type: object
+                    required:
+                    - templateRef
+                    type: object
+                type: object
+              clusterProvider:
+                description: ClusterProvider is the controller responsible for the
+                  class's clusters.
+                properties:
+                  controllerName:
+                    description: ControllerName is e.g. talos.vitistack.io/cluster.
+                    minLength: 1
+                    type: string
+                    x-kubernetes-validations:
+                    - message: controllerName is immutable
+                      rule: self == oldSelf
+                  parametersRef:
+                    description: ParametersRef is the provider's own settings for
+                      the class.
+                    properties:
+                      group:
+                        description: Group is the API group of the referenced object,
+                          e.g. talos.vitistack.io.
+                        minLength: 1
+                        type: string
+                      kind:
+                        description: Kind is the kind of the referenced object.
+                        minLength: 1
+                        type: string
+                      name:
+                        description: Name is the name of the referenced object.
+                        minLength: 1
+                        type: string
+                    required:
+                    - group
+                    - kind
+                    - name
+                    type: object
+                  providerRef:
+                    description: ProviderRef is the KubernetesProvider registration.
+                    properties:
+                      name:
+                        minLength: 1
+                        type: string
+                    required:
+                    - name
+                    type: object
+                required:
+                - controllerName
+                type: object
+              defaults:
+                description: ClusterDefaults are copied into a new cluster's empty
+                  fields.
+                properties:
+                  controlPlane:
+                    description: ControlPlaneSpec is the size and machine class of
+                      the control plane.
+                    properties:
+                      machineClass:
+                        type: string
+                      replicas:
+                        enum:
+                        - 1
+                        - 3
+                        - 5
+                        type: integer
+                    type: object
+                  network:
+                    description: ClusterNetwork is the cluster's network. It is immutable.
+                    properties:
+                      networkNamespace:
+                        description: NetworkNamespace is the NetworkNamespace in the
+                          cluster's namespace.
+                        type: string
+                      pods:
+                        description: Pods are the pod CIDRs.
+                        items:
+                          type: string
+                        type: array
+                      services:
+                        description: Services are the service CIDRs.
+                        items:
+                          type: string
+                        type: array
+                    type: object
+                  nodePools:
+                    items:
+                      description: |-
+                        NodePool is a group of identical workers. Either replicas or autoscaling
+                        sets its size.
+                      properties:
+                        autoscaling:
+                          description: Autoscaling hands the pool's size to the cluster
+                            autoscaler.
+                          properties:
+                            maxReplicas:
+                              minimum: 1
+                              type: integer
+                            minReplicas:
+                              minimum: 0
+                              type: integer
+                          required:
+                          - maxReplicas
+                          - minReplicas
+                          type: object
+                          x-kubernetes-validations:
+                          - message: minReplicas must not exceed maxReplicas
+                            rule: self.minReplicas <= self.maxReplicas
+                        labels:
+                          additionalProperties:
+                            type: string
+                          description: Labels are set on the pool's Kubernetes Nodes.
+                          type: object
+                        machineClass:
+                          type: string
+                        name:
+                          description: Name identifies the pool and is immutable.
+                          maxLength: 63
+                          minLength: 1
+                          type: string
+                        osVersion:
+                          description: OSVersion pins the pool's OS version, e.g.
+                            for a canary.
+                          type: string
+                        replicas:
+                          minimum: 0
+                          type: integer
+                        taints:
+                          description: Taints are set on the pool's Kubernetes Nodes.
+                          items:
+                            description: |-
+                              The node this Taint is attached to has the "effect" on
+                              any pod that does not tolerate the Taint.
+                            properties:
+                              effect:
+                                description: |-
+                                  Required. The effect of the taint on pods
+                                  that do not tolerate the taint.
+                                  Valid effects are NoSchedule, PreferNoSchedule and NoExecute.
+                                type: string
+                              key:
+                                description: Required. The taint key to be applied
+                                  to a node.
+                                type: string
+                              timeAdded:
+                                description: TimeAdded represents the time at which
+                                  the taint was added.
+                                format: date-time
+                                type: string
+                              value:
+                                description: The taint value corresponding to the
+                                  taint key.
+                                type: string
+                            required:
+                            - effect
+                            - key
+                            type: object
+                          type: array
+                        version:
+                          description: Version pins the pool's Kubernetes version,
+                            e.g. for a canary.
+                          type: string
+                      required:
+                      - name
+                      type: object
+                      x-kubernetes-validations:
+                      - message: set replicas or autoscaling, not both
+                        rule: '!(has(self.replicas) && has(self.autoscaling))'
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  osVersion:
+                    type: string
+                  version:
+                    type: string
+                type: object
+            required:
+            - clusterProvider
+            type: object
+          status:
+            description: KubernetesClusterClassStatus is the observed class.
+            properties:
+              conditions:
+                description: |-
+                  Conditions: Accepted by the cluster provider, InPlaceUpdates by the
+                  bootstrap provider.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                type: integer
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: kubernetesclusters.vitistack.io
 spec:
   group: vitistack.io
@@ -1408,6 +1825,330 @@ spec:
             - conditions
             - phase
             - state
+            type: object
+        type: object
+    served: true
+    storage: false
+    subresources:
+      status: {}
+  - additionalPrinterColumns:
+    - jsonPath: .spec.className
+      name: Class
+      type: string
+    - jsonPath: .status.version
+      name: Version
+      type: string
+    - jsonPath: .status.osVersion
+      name: OS
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha3
+    schema:
+      openAPIV3Schema:
+        description: |-
+          KubernetesCluster is the only resource consumers write. Every field except
+          a pool's name has a default from the cluster's KubernetesClusterClass, set
+          by the admission webhook of the class's provider.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: KubernetesClusterSpec is the desired cluster. It holds no
+              provider settings.
+            properties:
+              className:
+                description: |-
+                  ClassName is the KubernetesClusterClass. Its CRD default is set at
+                  install time.
+                type: string
+              controlPlane:
+                description: ControlPlaneSpec is the size and machine class of the
+                  control plane.
+                properties:
+                  machineClass:
+                    type: string
+                  replicas:
+                    enum:
+                    - 1
+                    - 3
+                    - 5
+                    type: integer
+                type: object
+              network:
+                description: ClusterNetwork is the cluster's network. It is immutable.
+                properties:
+                  networkNamespace:
+                    description: NetworkNamespace is the NetworkNamespace in the cluster's
+                      namespace.
+                    type: string
+                  pods:
+                    description: Pods are the pod CIDRs.
+                    items:
+                      type: string
+                    type: array
+                  services:
+                    description: Services are the service CIDRs.
+                    items:
+                      type: string
+                    type: array
+                type: object
+              nodePools:
+                items:
+                  description: |-
+                    NodePool is a group of identical workers. Either replicas or autoscaling
+                    sets its size.
+                  properties:
+                    autoscaling:
+                      description: Autoscaling hands the pool's size to the cluster
+                        autoscaler.
+                      properties:
+                        maxReplicas:
+                          minimum: 1
+                          type: integer
+                        minReplicas:
+                          minimum: 0
+                          type: integer
+                      required:
+                      - maxReplicas
+                      - minReplicas
+                      type: object
+                      x-kubernetes-validations:
+                      - message: minReplicas must not exceed maxReplicas
+                        rule: self.minReplicas <= self.maxReplicas
+                    labels:
+                      additionalProperties:
+                        type: string
+                      description: Labels are set on the pool's Kubernetes Nodes.
+                      type: object
+                    machineClass:
+                      type: string
+                    name:
+                      description: Name identifies the pool and is immutable.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    osVersion:
+                      description: OSVersion pins the pool's OS version, e.g. for
+                        a canary.
+                      type: string
+                    replicas:
+                      minimum: 0
+                      type: integer
+                    taints:
+                      description: Taints are set on the pool's Kubernetes Nodes.
+                      items:
+                        description: |-
+                          The node this Taint is attached to has the "effect" on
+                          any pod that does not tolerate the Taint.
+                        properties:
+                          effect:
+                            description: |-
+                              Required. The effect of the taint on pods
+                              that do not tolerate the taint.
+                              Valid effects are NoSchedule, PreferNoSchedule and NoExecute.
+                            type: string
+                          key:
+                            description: Required. The taint key to be applied to
+                              a node.
+                            type: string
+                          timeAdded:
+                            description: TimeAdded represents the time at which the
+                              taint was added.
+                            format: date-time
+                            type: string
+                          value:
+                            description: The taint value corresponding to the taint
+                              key.
+                            type: string
+                        required:
+                        - effect
+                        - key
+                        type: object
+                      type: array
+                    version:
+                      description: Version pins the pool's Kubernetes version, e.g.
+                        for a canary.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                  x-kubernetes-validations:
+                  - message: set replicas or autoscaling, not both
+                    rule: '!(has(self.replicas) && has(self.autoscaling))'
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              osVersion:
+                description: |-
+                  OSVersion is the node OS version, opaque to everyone but the cluster
+                  provider, e.g. "v1.14.2" for Talos.
+                type: string
+              paused:
+                description: Paused stops every controller from acting on the cluster.
+                type: boolean
+              version:
+                description: Version is the Kubernetes version. Raise it to upgrade.
+                type: string
+            type: object
+            x-kubernetes-validations:
+            - message: className is immutable
+              rule: '!has(oldSelf.className) || (has(self.className) && self.className
+                == oldSelf.className)'
+            - message: network is immutable
+              rule: '!has(oldSelf.network) || (has(self.network) && self.network ==
+                oldSelf.network)'
+          status:
+            description: |-
+              KubernetesClusterStatus is the observed cluster. Controllers act on
+              conditions; the other fields are for display.
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              controlPlane:
+                description: ReplicaStatus counts a group of Machines.
+                properties:
+                  readyReplicas:
+                    type: integer
+                  replicas:
+                    type: integer
+                required:
+                - readyReplicas
+                - replicas
+                type: object
+              endpoint:
+                description: APIEndpoint is where the Kubernetes API server is reached.
+                properties:
+                  host:
+                    type: string
+                  port:
+                    type: integer
+                required:
+                - host
+                - port
+                type: object
+              kubeconfigSecretName:
+                description: KubeconfigSecretName is the Secret holding the admin
+                  kubeconfig.
+                type: string
+              legacy:
+                description: |-
+                  Legacy holds the v1alpha1 status of a cluster not yet adopted by a
+                  v1alpha3 controller, so v1alpha1 status writes survive conversion. Only
+                  the conversion webhook reads it; it is removed together with v1alpha1.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              nodePools:
+                items:
+                  description: NodePoolStatus is the observed size of a pool and its
+                    MachineSet.
+                  properties:
+                    machineSet:
+                      type: string
+                    name:
+                      type: string
+                    readyReplicas:
+                      type: integer
+                    replicas:
+                      type: integer
+                  required:
+                  - name
+                  - readyReplicas
+                  - replicas
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              observedGeneration:
+                type: integer
+              osVersion:
+                description: OSVersion is the lowest OS version on the control plane.
+                type: string
+              version:
+                description: Version is the lowest Kubernetes version on the control
+                  plane.
+                type: string
             type: object
         type: object
     served: true
@@ -3433,6 +4174,334 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.23.0
+  name: machinesets.vitistack.io
+spec:
+  group: vitistack.io
+  names:
+    kind: MachineSet
+    listKind: MachineSetList
+    plural: machinesets
+    shortNames:
+    - ms
+    singular: machineset
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.clusterName
+      name: Cluster
+      type: string
+    - jsonPath: .status.replicas
+      name: Replicas
+      type: integer
+    - jsonPath: .status.readyReplicas
+      name: Ready
+      type: integer
+    - jsonPath: .status.updatedReplicas
+      name: Updated
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha3
+    schema:
+      openAPIV3Schema:
+        description: |-
+          MachineSet is one node pool. The MachineSet controller creates it from
+          KubernetesCluster.spec.nodePools, owned by the cluster, and creates, scales
+          and rolls its Machines. Consumers don't write it.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MachineSetSpec is the desired pool.
+            properties:
+              autoscaling:
+                description: Autoscaling bounds a pool whose size the cluster autoscaler
+                  owns.
+                properties:
+                  maxReplicas:
+                    minimum: 1
+                    type: integer
+                  minReplicas:
+                    minimum: 0
+                    type: integer
+                required:
+                - maxReplicas
+                - minReplicas
+                type: object
+                x-kubernetes-validations:
+                - message: minReplicas must not exceed maxReplicas
+                  rule: self.minReplicas <= self.maxReplicas
+              clusterName:
+                description: ClusterName is the KubernetesCluster the pool belongs
+                  to.
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: clusterName is immutable
+                  rule: self == oldSelf
+              replicas:
+                description: |-
+                  Replicas is copied from the cluster for a fixed pool. For an
+                  autoscaled pool the autoscaler owns it through /scale.
+                minimum: 0
+                type: integer
+              selector:
+                description: Selector matches the pool's Machines.
+                properties:
+                  matchExpressions:
+                    description: matchExpressions is a list of label selector requirements.
+                      The requirements are ANDed.
+                    items:
+                      description: |-
+                        A label selector requirement is a selector that contains values, a key, and an operator that
+                        relates the key and values.
+                      properties:
+                        key:
+                          description: key is the label key that the selector applies
+                            to.
+                          type: string
+                        operator:
+                          description: |-
+                            operator represents a key's relationship to a set of values.
+                            Valid operators are In, NotIn, Exists and DoesNotExist.
+                          type: string
+                        values:
+                          description: |-
+                            values is an array of string values. If the operator is In or NotIn,
+                            the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                            the values array must be empty. This array is replaced during a strategic
+                            merge patch.
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
+                      required:
+                      - key
+                      - operator
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  matchLabels:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                      map is equivalent to an element of matchExpressions, whose key field is "key", the
+                      operator is "In", and the values array contains only "value". The requirements are ANDed.
+                    type: object
+                type: object
+                x-kubernetes-map-type: atomic
+              strategy:
+                default:
+                  maxSurge: 1
+                  maxUnavailable: 0
+                description: RolloutStrategy bounds how many Machines a rollout adds
+                  or takes away.
+                properties:
+                  maxSurge:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    default: 1
+                    description: MaxSurge is how many Machines may exist above the
+                      desired count.
+                    x-kubernetes-int-or-string: true
+                  maxUnavailable:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    default: 0
+                    description: |-
+                      MaxUnavailable is how many Machines may be unavailable below the
+                      desired count.
+                    x-kubernetes-int-or-string: true
+                type: object
+              template:
+                description: |-
+                  Template is what Machines are created from. Its hash labels each
+                  Machine; a changed template rolls the pool.
+                properties:
+                  bootstrapTemplateRef:
+                    description: |-
+                      BootstrapTemplateRef is the bootstrap provider's template the
+                      Machine's bootstrap config is created from.
+                    properties:
+                      group:
+                        description: Group is the API group of the referenced object,
+                          e.g. talos.vitistack.io.
+                        minLength: 1
+                        type: string
+                      kind:
+                        description: Kind is the kind of the referenced object.
+                        minLength: 1
+                        type: string
+                      name:
+                        description: Name is the name of the referenced object.
+                        minLength: 1
+                        type: string
+                    required:
+                    - group
+                    - kind
+                    - name
+                    type: object
+                  labels:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  machineClass:
+                    minLength: 1
+                    type: string
+                  osVersion:
+                    description: OSVersion is the node OS version.
+                    type: string
+                  taints:
+                    items:
+                      description: |-
+                        The node this Taint is attached to has the "effect" on
+                        any pod that does not tolerate the Taint.
+                      properties:
+                        effect:
+                          description: |-
+                            Required. The effect of the taint on pods
+                            that do not tolerate the taint.
+                            Valid effects are NoSchedule, PreferNoSchedule and NoExecute.
+                          type: string
+                        key:
+                          description: Required. The taint key to be applied to a
+                            node.
+                          type: string
+                        timeAdded:
+                          description: TimeAdded represents the time at which the
+                            taint was added.
+                          format: date-time
+                          type: string
+                        value:
+                          description: The taint value corresponding to the taint
+                            key.
+                          type: string
+                      required:
+                      - effect
+                      - key
+                      type: object
+                    type: array
+                  version:
+                    description: Version is the Kubernetes version.
+                    type: string
+                required:
+                - bootstrapTemplateRef
+                - machineClass
+                type: object
+            required:
+            - clusterName
+            - selector
+            - template
+            type: object
+          status:
+            description: MachineSetStatus is the observed pool.
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                type: integer
+              readyReplicas:
+                type: integer
+              replicas:
+                type: integer
+              selector:
+                description: Selector is spec.selector in string form, for /scale.
+                type: string
+              updatedReplicas:
+                description: UpdatedReplicas counts Machines built from the current
+                  template.
+                type: integer
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      scale:
+        labelSelectorPath: .status.selector
+        specReplicasPath: .spec.replicas
+        statusReplicasPath: .status.replicas
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: machines.vitistack.io
 spec:
   group: vitistack.io
@@ -3999,6 +5068,225 @@ spec:
                 type: string
               zone:
                 description: The zone where the machine is located
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: false
+    subresources:
+      status: {}
+  - additionalPrinterColumns:
+    - jsonPath: .spec.className
+      name: Class
+      type: string
+    - jsonPath: .status.nodeRef.name
+      name: Node
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha3
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Machine is one VM or host. Its spec is immutable: a changed Machine is
+          replaced. Each status field and condition has one writer: the machine
+          provider, the bootstrap provider or the cluster provider.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MachineSpec is the desired Machine.
+            properties:
+              bootstrap:
+                description: Bootstrap points at the bootstrap provider's config for
+                  the Machine.
+                properties:
+                  configRef:
+                    description: |-
+                      ObjectReference names an object of any group and kind, e.g. a provider's
+                      parameters or bootstrap template. Namespaced objects are looked up in the
+                      referrer's namespace.
+                    properties:
+                      group:
+                        description: Group is the API group of the referenced object,
+                          e.g. talos.vitistack.io.
+                        minLength: 1
+                        type: string
+                      kind:
+                        description: Kind is the kind of the referenced object.
+                        minLength: 1
+                        type: string
+                      name:
+                        description: Name is the name of the referenced object.
+                        minLength: 1
+                        type: string
+                    required:
+                    - group
+                    - kind
+                    - name
+                    type: object
+                required:
+                - configRef
+                type: object
+              className:
+                description: ClassName is the MachineClass.
+                type: string
+            type: object
+            x-kubernetes-validations:
+            - message: spec is immutable
+              rule: self == oldSelf
+          status:
+            description: MachineStatus is the observed Machine.
+            properties:
+              addresses:
+                items:
+                  description: MachineAddress is one address of a Machine.
+                  properties:
+                    address:
+                      type: string
+                    type:
+                      description: MachineAddressType is the kind of a Machine address.
+                      enum:
+                      - InternalIP
+                      - ExternalIP
+                      - Hostname
+                      type: string
+                  required:
+                  - address
+                  - type
+                  type: object
+                type: array
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              hardware:
+                description: Hardware is what the machine provider reports about the
+                  VM or host.
+                properties:
+                  disks:
+                    items:
+                      description: HardwareDisk is one disk.
+                      properties:
+                        path:
+                          type: string
+                        sizeBytes:
+                          type: integer
+                      required:
+                      - path
+                      type: object
+                    type: array
+                  interfaces:
+                    description: |-
+                      Interfaces are identified by MAC; their names depend on the OS image.
+                      The first is the primary interface.
+                    items:
+                      description: HardwareInterface is one network interface.
+                      properties:
+                        mac:
+                          type: string
+                      required:
+                      - mac
+                      type: object
+                    type: array
+                type: object
+              legacy:
+                description: |-
+                  Legacy holds the v1alpha1 status of a Machine of a cluster not yet adopted by a
+                  v1alpha3 controller, so v1alpha1 status writes survive conversion. Only
+                  the conversion webhook reads it; it is removed together with v1alpha1.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              nodeRef:
+                description: NodeRef is the Kubernetes Node, set by the cluster provider.
+                properties:
+                  name:
+                    type: string
+                required:
+                - name
+                type: object
+              observedGeneration:
+                type: integer
+              providerID:
+                description: ProviderID is the machine provider's ID for the VM or
+                  host.
                 type: string
             type: object
         type: object

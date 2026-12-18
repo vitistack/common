@@ -16,14 +16,66 @@ import (
 func ForKind(kind schema.GroupVersionKind) interface{} {
 	switch kind {
 	// Group=vitistack.io, Version=v1alpha3
+	case v1alpha3.SchemeGroupVersion.WithKind("APIEndpoint"):
+		return &pkgv1alpha3.APIEndpointApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("Autoscaling"):
+		return &pkgv1alpha3.AutoscalingApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("Bootstrap"):
+		return &pkgv1alpha3.BootstrapApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("BootstrapTemplate"):
+		return &pkgv1alpha3.BootstrapTemplateApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ClassBootstrap"):
+		return &pkgv1alpha3.ClassBootstrapApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ClusterDefaults"):
+		return &pkgv1alpha3.ClusterDefaultsApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ClusterNetwork"):
+		return &pkgv1alpha3.ClusterNetworkApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ClusterProvider"):
+		return &pkgv1alpha3.ClusterProviderApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ControlPlaneSpec"):
+		return &pkgv1alpha3.ControlPlaneSpecApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("DHCPAllocationConfig"):
 		return &pkgv1alpha3.DHCPAllocationConfigApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("EgressRequest"):
 		return &pkgv1alpha3.EgressRequestApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("EgressStatus"):
 		return &pkgv1alpha3.EgressStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("Hardware"):
+		return &pkgv1alpha3.HardwareApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("HardwareDisk"):
+		return &pkgv1alpha3.HardwareDiskApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("HardwareInterface"):
+		return &pkgv1alpha3.HardwareInterfaceApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("IPAllocationSummary"):
 		return &pkgv1alpha3.IPAllocationSummaryApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("KubernetesCluster"):
+		return &pkgv1alpha3.KubernetesClusterApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("KubernetesClusterClass"):
+		return &pkgv1alpha3.KubernetesClusterClassApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("KubernetesClusterClassSpec"):
+		return &pkgv1alpha3.KubernetesClusterClassSpecApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("KubernetesClusterClassStatus"):
+		return &pkgv1alpha3.KubernetesClusterClassStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("KubernetesClusterSpec"):
+		return &pkgv1alpha3.KubernetesClusterSpecApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("KubernetesClusterStatus"):
+		return &pkgv1alpha3.KubernetesClusterStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("Machine"):
+		return &pkgv1alpha3.MachineApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineAddress"):
+		return &pkgv1alpha3.MachineAddressApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineSet"):
+		return &pkgv1alpha3.MachineSetApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineSetSpec"):
+		return &pkgv1alpha3.MachineSetSpecApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineSetStatus"):
+		return &pkgv1alpha3.MachineSetStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineSpec"):
+		return &pkgv1alpha3.MachineSpecApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineStatus"):
+		return &pkgv1alpha3.MachineStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("MachineTemplate"):
+		return &pkgv1alpha3.MachineTemplateApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("ManualProvisioningConfig"):
 		return &pkgv1alpha3.ManualProvisioningConfigApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("NetworkNamespace"):
@@ -36,6 +88,20 @@ func ForKind(kind schema.GroupVersionKind) interface{} {
 		return &pkgv1alpha3.NetworkNamespaceStatusApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("NetworkProvisioning"):
 		return &pkgv1alpha3.NetworkProvisioningApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("NodePool"):
+		return &pkgv1alpha3.NodePoolApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("NodePoolStatus"):
+		return &pkgv1alpha3.NodePoolStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("NodeReference"):
+		return &pkgv1alpha3.NodeReferenceApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ObjectReference"):
+		return &pkgv1alpha3.ObjectReferenceApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ProviderReference"):
+		return &pkgv1alpha3.ProviderReferenceApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("ReplicaStatus"):
+		return &pkgv1alpha3.ReplicaStatusApplyConfiguration{}
+	case v1alpha3.SchemeGroupVersion.WithKind("RolloutStrategy"):
+		return &pkgv1alpha3.RolloutStrategyApplyConfiguration{}
 	case v1alpha3.SchemeGroupVersion.WithKind("StaticIPAllocationConfig"):
 		return &pkgv1alpha3.StaticIPAllocationConfigApplyConfiguration{}
 

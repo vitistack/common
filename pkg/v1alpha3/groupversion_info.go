@@ -44,6 +44,14 @@ func addKnownTypes(s *runtime.Scheme) error {
 	s.AddKnownTypes(GroupVersion,
 		&NetworkNamespace{},
 		&NetworkNamespaceList{},
+		&KubernetesCluster{},
+		&KubernetesClusterList{},
+		&KubernetesClusterClass{},
+		&KubernetesClusterClassList{},
+		&MachineSet{},
+		&MachineSetList{},
+		&Machine{},
+		&MachineList{},
 	)
 	// Register the metav1 meta types (ListOptions, GetOptions, DeleteOptions,
 	// WatchEvent, ...) for this group-version. Without this, client-go cannot

@@ -70,6 +70,7 @@ gen-manifests: controller-gen ## Generate manifests
 gen-statusupdaters: gen-manifests ## Generate <Kind>StatusUpdater helpers (runs after the apply configurations)
 	go run ./cmd/statusapply-gen -dir pkg/v1alpha1/applyconfiguration/pkg/v1alpha1 -api github.com/vitistack/common/pkg/v1alpha1
 	go run ./cmd/statusapply-gen -dir pkg/v1alpha2/applyconfiguration/pkg/v1alpha2 -api github.com/vitistack/common/pkg/v1alpha2
+	go run ./cmd/statusapply-gen -dir pkg/v1alpha3/applyconfiguration/pkg/v1alpha3 -api github.com/vitistack/common/pkg/v1alpha3
 
 .PHONY: gen-crds-yaml
 gen-crds-yaml: ## Generate combined crds.yaml from individual CRD files

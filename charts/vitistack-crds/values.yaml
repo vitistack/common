@@ -15,8 +15,8 @@ annotations: {}
 labels: {}
   # example.com/label: "value"
 
-# Conversion webhook server — serves v1alpha1 <-> v1alpha2 conversion
-# for CRDs that have multiple API versions.
+# Conversion webhook server: converts between the served API versions (through
+# the v1alpha3 hub) for CRDs that have multiple API versions.
 conversionWebhook:
   enabled: true
   image:

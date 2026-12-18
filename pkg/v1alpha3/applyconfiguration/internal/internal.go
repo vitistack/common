@@ -23,6 +23,107 @@ func Parser() *typed.Parser {
 var parserOnce sync.Once
 var parser *typed.Parser
 var schemaYAML = typed.YAMLObject(`types:
+- name: com.github.vitistack.common.pkg.v1alpha3.APIEndpoint
+  map:
+    fields:
+    - name: host
+      type:
+        scalar: string
+    - name: port
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.Autoscaling
+  map:
+    fields:
+    - name: maxReplicas
+      type:
+        scalar: numeric
+    - name: minReplicas
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.Bootstrap
+  map:
+    fields:
+    - name: configRef
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ObjectReference
+- name: com.github.vitistack.common.pkg.v1alpha3.BootstrapTemplate
+  map:
+    fields:
+    - name: templateRef
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ObjectReference
+- name: com.github.vitistack.common.pkg.v1alpha3.ClassBootstrap
+  map:
+    fields:
+    - name: controlPlane
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.BootstrapTemplate
+    - name: workers
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.BootstrapTemplate
+- name: com.github.vitistack.common.pkg.v1alpha3.ClusterDefaults
+  map:
+    fields:
+    - name: controlPlane
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ControlPlaneSpec
+    - name: network
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ClusterNetwork
+    - name: nodePools
+      type:
+        list:
+          elementType:
+            namedType: com.github.vitistack.common.pkg.v1alpha3.NodePool
+          elementRelationship: associative
+          keys:
+          - name
+    - name: osVersion
+      type:
+        scalar: string
+    - name: version
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.ClusterNetwork
+  map:
+    fields:
+    - name: networkNamespace
+      type:
+        scalar: string
+    - name: pods
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+    - name: services
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
+- name: com.github.vitistack.common.pkg.v1alpha3.ClusterProvider
+  map:
+    fields:
+    - name: controllerName
+      type:
+        scalar: string
+    - name: parametersRef
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ObjectReference
+    - name: providerRef
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ProviderReference
+- name: com.github.vitistack.common.pkg.v1alpha3.ControlPlaneSpec
+  map:
+    fields:
+    - name: machineClass
+      type:
+        scalar: string
+    - name: replicas
+      type:
+        scalar: numeric
 - name: com.github.vitistack.common.pkg.v1alpha3.DHCPAllocationConfig
   map:
     fields:
@@ -74,6 +175,36 @@ var schemaYAML = typed.YAMLObject(`types:
     - name: network
       type:
         scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.Hardware
+  map:
+    fields:
+    - name: disks
+      type:
+        list:
+          elementType:
+            namedType: com.github.vitistack.common.pkg.v1alpha3.HardwareDisk
+          elementRelationship: atomic
+    - name: interfaces
+      type:
+        list:
+          elementType:
+            namedType: com.github.vitistack.common.pkg.v1alpha3.HardwareInterface
+          elementRelationship: atomic
+- name: com.github.vitistack.common.pkg.v1alpha3.HardwareDisk
+  map:
+    fields:
+    - name: path
+      type:
+        scalar: string
+    - name: sizeBytes
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.HardwareInterface
+  map:
+    fields:
+    - name: mac
+      type:
+        scalar: string
 - name: com.github.vitistack.common.pkg.v1alpha3.IPAllocationSummary
   map:
     fields:
@@ -94,6 +225,324 @@ var schemaYAML = typed.YAMLObject(`types:
         namedType: com.github.vitistack.common.pkg.v1alpha3.IPAllocationType
 - name: com.github.vitistack.common.pkg.v1alpha3.IPAllocationType
   scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.KubernetesCluster
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterSpec
+    - name: status
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterStatus
+- name: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterClass
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterClassSpec
+    - name: status
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterClassStatus
+- name: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterClassSpec
+  map:
+    fields:
+    - name: allowedNamespaces
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: bootstrap
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ClassBootstrap
+    - name: clusterProvider
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ClusterProvider
+    - name: defaults
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ClusterDefaults
+- name: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterClassStatus
+  map:
+    fields:
+    - name: conditions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Condition
+          elementRelationship: associative
+          keys:
+          - type
+    - name: observedGeneration
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterSpec
+  map:
+    fields:
+    - name: className
+      type:
+        scalar: string
+    - name: controlPlane
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ControlPlaneSpec
+    - name: network
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ClusterNetwork
+    - name: nodePools
+      type:
+        list:
+          elementType:
+            namedType: com.github.vitistack.common.pkg.v1alpha3.NodePool
+          elementRelationship: associative
+          keys:
+          - name
+    - name: osVersion
+      type:
+        scalar: string
+    - name: paused
+      type:
+        scalar: boolean
+    - name: version
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.KubernetesClusterStatus
+  map:
+    fields:
+    - name: conditions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Condition
+          elementRelationship: associative
+          keys:
+          - type
+    - name: controlPlane
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ReplicaStatus
+    - name: endpoint
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.APIEndpoint
+    - name: kubeconfigSecretName
+      type:
+        scalar: string
+    - name: legacy
+      type:
+        map:
+          elementType:
+            scalar: untyped
+            list:
+              elementType:
+                namedType: __untyped_atomic_
+              elementRelationship: atomic
+            map:
+              elementType:
+                namedType: __untyped_deduced_
+              elementRelationship: separable
+    - name: nodePools
+      type:
+        list:
+          elementType:
+            namedType: com.github.vitistack.common.pkg.v1alpha3.NodePoolStatus
+          elementRelationship: associative
+          keys:
+          - name
+    - name: observedGeneration
+      type:
+        scalar: numeric
+    - name: osVersion
+      type:
+        scalar: string
+    - name: version
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.Machine
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.MachineSpec
+    - name: status
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.MachineStatus
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineAddress
+  map:
+    fields:
+    - name: address
+      type:
+        scalar: string
+    - name: type
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.MachineAddressType
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineAddressType
+  scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineSet
+  map:
+    fields:
+    - name: apiVersion
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: metadata
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta
+    - name: spec
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.MachineSetSpec
+    - name: status
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.MachineSetStatus
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineSetSpec
+  map:
+    fields:
+    - name: autoscaling
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.Autoscaling
+    - name: clusterName
+      type:
+        scalar: string
+    - name: replicas
+      type:
+        scalar: numeric
+    - name: selector
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+    - name: strategy
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.RolloutStrategy
+      default:
+        maxSurge: 1
+        maxUnavailable: 0
+    - name: template
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.MachineTemplate
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineSetStatus
+  map:
+    fields:
+    - name: conditions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Condition
+          elementRelationship: associative
+          keys:
+          - type
+    - name: observedGeneration
+      type:
+        scalar: numeric
+    - name: readyReplicas
+      type:
+        scalar: numeric
+    - name: replicas
+      type:
+        scalar: numeric
+    - name: selector
+      type:
+        scalar: string
+    - name: updatedReplicas
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineSpec
+  map:
+    fields:
+    - name: bootstrap
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.Bootstrap
+    - name: className
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineStatus
+  map:
+    fields:
+    - name: addresses
+      type:
+        list:
+          elementType:
+            namedType: com.github.vitistack.common.pkg.v1alpha3.MachineAddress
+          elementRelationship: atomic
+    - name: conditions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Condition
+          elementRelationship: associative
+          keys:
+          - type
+    - name: hardware
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.Hardware
+    - name: legacy
+      type:
+        map:
+          elementType:
+            scalar: untyped
+            list:
+              elementType:
+                namedType: __untyped_atomic_
+              elementRelationship: atomic
+            map:
+              elementType:
+                namedType: __untyped_deduced_
+              elementRelationship: separable
+    - name: nodeRef
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.NodeReference
+    - name: observedGeneration
+      type:
+        scalar: numeric
+    - name: providerID
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.MachineTemplate
+  map:
+    fields:
+    - name: bootstrapTemplateRef
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.ObjectReference
+    - name: labels
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: machineClass
+      type:
+        scalar: string
+    - name: osVersion
+      type:
+        scalar: string
+    - name: taints
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Taint
+          elementRelationship: atomic
+    - name: version
+      type:
+        scalar: string
 - name: com.github.vitistack.common.pkg.v1alpha3.ManualProvisioningConfig
   map:
     fields:
@@ -227,8 +676,99 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: string
       default: nam
+- name: com.github.vitistack.common.pkg.v1alpha3.NodePool
+  map:
+    fields:
+    - name: autoscaling
+      type:
+        namedType: com.github.vitistack.common.pkg.v1alpha3.Autoscaling
+    - name: labels
+      type:
+        map:
+          elementType:
+            scalar: string
+    - name: machineClass
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+    - name: osVersion
+      type:
+        scalar: string
+    - name: replicas
+      type:
+        scalar: numeric
+    - name: taints
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.api.core.v1.Taint
+          elementRelationship: atomic
+    - name: version
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.NodePoolStatus
+  map:
+    fields:
+    - name: machineSet
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+    - name: readyReplicas
+      type:
+        scalar: numeric
+    - name: replicas
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.NodeReference
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.ObjectReference
+  map:
+    fields:
+    - name: group
+      type:
+        scalar: string
+    - name: kind
+      type:
+        scalar: string
+    - name: name
+      type:
+        scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.ProviderReference
+  map:
+    fields:
+    - name: name
+      type:
+        scalar: string
 - name: com.github.vitistack.common.pkg.v1alpha3.ProvisioningPhase
   scalar: string
+- name: com.github.vitistack.common.pkg.v1alpha3.ReplicaStatus
+  map:
+    fields:
+    - name: readyReplicas
+      type:
+        scalar: numeric
+    - name: replicas
+      type:
+        scalar: numeric
+- name: com.github.vitistack.common.pkg.v1alpha3.RolloutStrategy
+  map:
+    fields:
+    - name: maxSurge
+      type:
+        namedType: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+      default: 1
+    - name: maxUnavailable
+      type:
+        namedType: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+      default: 0
 - name: com.github.vitistack.common.pkg.v1alpha3.StaticIPAllocationConfig
   map:
     fields:
@@ -248,6 +788,23 @@ var schemaYAML = typed.YAMLObject(`types:
       type:
         scalar: numeric
       default: 3600
+- name: io.k8s.api.core.v1.Taint
+  map:
+    fields:
+    - name: effect
+      type:
+        namedType: io.k8s.api.core.v1.TaintEffect
+    - name: key
+      type:
+        scalar: string
+    - name: timeAdded
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.Time
+    - name: value
+      type:
+        scalar: string
+- name: io.k8s.api.core.v1.TaintEffect
+  scalar: string
 - name: io.k8s.apimachinery.pkg.apis.meta.v1.Condition
   map:
     fields:
@@ -283,6 +840,38 @@ var schemaYAML = typed.YAMLObject(`types:
         elementType:
           namedType: __untyped_deduced_
         elementRelationship: separable
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelector
+  map:
+    fields:
+    - name: matchExpressions
+      type:
+        list:
+          elementType:
+            namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorRequirement
+          elementRelationship: atomic
+    - name: matchLabels
+      type:
+        map:
+          elementType:
+            scalar: string
+    elementRelationship: atomic
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorOperator
+  scalar: string
+- name: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorRequirement
+  map:
+    fields:
+    - name: key
+      type:
+        scalar: string
+    - name: operator
+      type:
+        namedType: io.k8s.apimachinery.pkg.apis.meta.v1.LabelSelectorOperator
+    - name: values
+      type:
+        list:
+          elementType:
+            scalar: string
+          elementRelationship: atomic
 - name: io.k8s.apimachinery.pkg.apis.meta.v1.ManagedFieldsEntry
   map:
     fields:
@@ -398,6 +987,16 @@ var schemaYAML = typed.YAMLObject(`types:
   scalar: untyped
 - name: io.k8s.apimachinery.pkg.types.UID
   scalar: string
+- name: io.k8s.apimachinery.pkg.util.intstr.IntOrString
+  scalar: untyped
+  list:
+    elementType:
+      namedType: __untyped_atomic_
+    elementRelationship: atomic
+  map:
+    elementType:
+      namedType: __untyped_deduced_
+    elementRelationship: separable
 - name: __untyped_atomic_
   scalar: untyped
   list:

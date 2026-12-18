@@ -14,7 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package main runs a standalone CRD conversion webhook for NetworkNamespace.
+// Package main runs a standalone CRD conversion webhook for NetworkNamespace,
+// KubernetesCluster and Machine.
 //
 // It converts between every served version through the v1alpha3 hub, using
 // the Hub/Convertible implementations in pkg/v1alpha1, pkg/v1alpha2 and
@@ -26,6 +27,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"flag"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -71,9 +73,11 @@ func main() {
 
 	// Fail at startup, not on live requests, if a served version lacks a
 	// conversion to the hub.
-	if ok, err := conversion.IsConvertible(scheme, &v1alpha3.NetworkNamespace{}); err != nil || !ok {
-		logger.Error(err, "NetworkNamespace is not convertible: every version must be the hub or implement conversion.Convertible")
-		os.Exit(1)
+	for _, hub := range []runtime.Object{&v1alpha3.NetworkNamespace{}, &v1alpha3.KubernetesCluster{}, &v1alpha3.Machine{}} {
+		if ok, err := conversion.IsConvertible(scheme, hub); err != nil || !ok {
+			logger.Error(err, "Kind is not convertible: every version must be the hub or implement conversion.Convertible", "kind", fmt.Sprintf("%T", hub))
+			os.Exit(1)
+		}
 	}
 
 	// The serving certificate is provisioned by cert-manager into a mounted
@@ -108,7 +112,7 @@ func main() {
 	srv.Register("/healthz", healthz.CheckHandler{Checker: healthz.Ping})
 	srv.Register("/readyz", healthz.CheckHandler{Checker: srv.StartedChecker()})
 
-	logger.Info("starting NetworkNamespace conversion webhook", "port", port)
+	logger.Info("starting conversion webhook", "port", port)
 	if err := srv.Start(ctrl.SetupSignalHandler()); err != nil {
 		logger.Error(err, "webhook server failed")
 		os.Exit(1)
