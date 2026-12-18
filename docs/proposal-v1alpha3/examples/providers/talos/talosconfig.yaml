@@ -1,0 +1,40 @@
+# TalosConfig (talos.vitistack.io/v1alpha3) — Talos bootstrap config of one Machine.
+# Provider kind: defined and shipped by talos-operator. Created from a TalosConfigTemplate by whoever
+# creates the Machine; owned by the Machine. Responsible controller: the Talos bootstrap provider.
+# Its status is the generic bootstrap contract (README §8.2); the rest is Talos-specific.
+
+apiVersion: talos.vitistack.io/v1alpha3
+kind: TalosConfig
+metadata:
+  name: prod-a-gpu-x2k4
+  namespace: tenant-a
+  ownerReferences:
+    - { apiVersion: vitistack.io/v1alpha3, kind: Machine, name: prod-a-gpu-x2k4, uid: 4c1d…, controller: true }
+spec:
+  # Per machine, filled in by whoever creates the Machine.
+  clusterName: prod-a
+  role: worker
+  version: 1.33.2
+  osVersion: v1.14.2
+  labels: { nvidia.com/gpu.present: "true" }
+  taints: [{ key: gpu, value: "true", effect: NoSchedule }]
+  templateRef: { group: talos.vitistack.io, kind: TalosConfigTemplate, name: standard-worker }
+  # Copied from the template (see talosconfigtemplate.yaml).
+  template: { … }
+status:
+  observedGeneration: 1
+  # Generic bootstrap contract
+  dataSecretName: prod-a-gpu-x2k4-bootstrap
+  dataFormat: nocloud
+  image: factory.sky.nhn.no/nocloud-installer/1048592a…:v1.14.2
+  versions: { kubernetes: 1.33.2, os: v1.14.2 }      # display
+  conditions:
+    # False reasons: UnsupportedVersion, InvalidPatch
+    - { type: Accepted,       status: "True", reason: Accepted,    observedGeneration: 1 }
+    - { type: BootstrapReady, status: "True", reason: DataWritten, observedGeneration: 1 }
+    - { type: Applied,        status: "True", reason: InSync,      observedGeneration: 1 }
+  # Talos-specific (display)
+  renderedContract: v1.14
+  schematicID: 1048592a…
+  configHash: sha256:3f1c…
+  appliedConfigHash: sha256:3f1c…

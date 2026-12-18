@@ -1,0 +1,34 @@
+# Organisation rule (example) — NOT part of vitistack (README §10.1).
+# Plain Kubernetes admission, deployed by the organisation itself. No code, no controller.
+# Warns (doesn't reject) when a production cluster has one control plane.
+# "Production" here is a namespace label; use whatever marks production in your organisation.
+
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: production-control-plane-replicas
+spec:
+  failurePolicy: Ignore                  # a broken rule must not block clusters
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [vitistack.io]
+        apiVersions: [v1alpha3]
+        resources: [kubernetesclusters]
+        operations: [CREATE, UPDATE]
+  matchConditions:
+    - name: production-namespace
+      expression: >-
+        has(namespaceObject.metadata.labels) &&
+        namespaceObject.metadata.labels[?'environment'].orValue('') == 'production'
+  validations:
+    # Runs after the class defaults are applied, so an unset value is the default.
+    - expression: "!has(object.spec.controlPlane) || object.spec.controlPlane.replicas != 1"
+      message: "Production clusters should have 3 or 5 control planes; 1 has no redundancy."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: production-control-plane-replicas
+spec:
+  policyName: production-control-plane-replicas
+  validationActions: [Warn]              # [Deny] would reject instead

@@ -1,0 +1,22 @@
+# MachineOperation (vitistack.io/v1alpha3) — a one-off action on a Machine. Generic.
+# Written by platform admins only (RBAC); consumers can't create it. Recorded in the Kubernetes audit log,
+# so admins need no provider credentials. Responsible controller: the machine provider of the target
+# Machine; the cluster provider drains and uncordons the Node (README §8.5).
+
+apiVersion: vitistack.io/v1alpha3
+kind: MachineOperation
+metadata:
+  name: reboot-prod-a-gpu-x2k4
+  namespace: tenant-a
+spec:
+  machineName: prod-a-gpu-x2k4         # same namespace; immutable
+  type: Reboot                         # Reboot | PowerOff | PowerOn; immutable
+  drain: true                          # default: true
+  ttlAfterFinished: 168h               # default: 7 days
+status:
+  observedGeneration: 1
+  startTime: "2026-12-18T09:00:00Z"
+  completionTime: "2026-12-18T09:03:12Z"
+  conditions:
+    - { type: Drained,  status: "True", reason: NodeDrained, observedGeneration: 1 }   # cluster provider
+    - { type: Complete, status: "True", reason: Rebooted,    observedGeneration: 1 }   # machine provider

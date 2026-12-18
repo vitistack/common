@@ -1,0 +1,40 @@
+# KubernetesProvider (vitistack.io/v1alpha3) — registration of a cluster provider. Unchanged from today.
+# Written and reconciled by the provider operator (here talos-operator); never by users or admins.
+# Describes what the provider offers in this datacenter and is sent upstream. Carries no desired
+# state for clusters. Referenced by KubernetesClusterClass.spec.clusterProvider.providerRef; the
+# class is Accepted=False, reason=ProviderNotAvailable, while this is not Ready.
+# Fields below are the subset of today's type that fits a registration.
+
+# --- Minimal ---------------------------------------------------------------
+apiVersion: vitistack.io/v1alpha3
+kind: KubernetesProvider
+metadata:
+  name: talos-operator
+spec:
+  providerType: talos
+  displayName: Talos
+  version: v0.2.2
+  region: oslo
+---
+# --- Full, with status ---------------------------------------------------------
+apiVersion: vitistack.io/v1alpha3
+kind: KubernetesProvider
+metadata:
+  name: talos-operator
+spec:
+  providerType: talos                # required; talos | aks | …
+  displayName: Talos (Oslo)          # required
+  version: v0.2.2                    # required; the operator's version, not the OS it installs
+  region: oslo                       # required
+  zones: [oslo-a, oslo-b]
+  # Free-form metadata shown upstream.
+  config:
+    supportedKubernetesVersions: v1.31,v1.32,v1.33
+    supportedOSVersions: v1.12,v1.13,v1.14
+status:
+  # For display; controllers act on the Ready condition.
+  phase: Ready                       # Pending | Ready | Failed | Offline
+  message: ""
+  nodeCount: 42
+  conditions:
+    - { type: Ready, status: "True", reason: OperatorRunning }

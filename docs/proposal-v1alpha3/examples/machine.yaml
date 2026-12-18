@@ -1,0 +1,39 @@
+# Machine (vitistack.io/v1alpha3) — one VM or host. Generic. Immutable: a changed Machine is replaced.
+# Created by the MachineSet controller (workers) or the cluster provider (control planes).
+# Responsible controller: the machine provider of its MachineClass. Each condition has one writer (README §8.4).
+
+apiVersion: vitistack.io/v1alpha3
+kind: Machine
+metadata:
+  name: prod-a-gpu-x2k4
+  namespace: tenant-a
+  labels:
+    vitistack.io/cluster: prod-a
+    vitistack.io/pool: gpu                     # absent on control planes
+    vitistack.io/role: worker                  # controlplane | worker
+    vitistack.io/template-hash: 5f7c9d         # set by the MachineSet (README §7.2)
+  ownerReferences:
+    - { apiVersion: vitistack.io/v1alpha3, kind: MachineSet, name: prod-a-gpu, uid: 0b6f…, controller: true }
+  finalizers:
+    - talos.vitistack.io/node-cleanup          # cluster provider: drain, remove from the control plane
+    - kubevirt.vitistack.io/vm                 # machine provider: delete the VM; removed last
+spec:
+  className: gpu-xlarge
+  bootstrap:
+    configRef: { group: talos.vitistack.io, kind: TalosConfig, name: prod-a-gpu-x2k4 }
+status:
+  observedGeneration: 1
+  # Machine provider
+  providerID: kubevirt://kubevirt-prod-1/tenant-a/prod-a-gpu-x2k4
+  addresses: [{ type: InternalIP, address: 100.64.17.31 }]
+  hardware:
+    interfaces: [{ mac: "52:54:00:12:34:56" }]   # by MAC; names depend on the OS image
+    disks: [{ path: /dev/vda, sizeBytes: 107374182400 }]
+  # Cluster provider
+  nodeRef: { name: prod-a-gpu-x2k4 }
+  conditions:
+    - { type: InfrastructureReady, status: "True", reason: Running,    observedGeneration: 1 }   # machine provider
+    - { type: BootstrapReady,      status: "True", reason: DataReady,  observedGeneration: 1 }   # bootstrap provider
+    - { type: OSConfigured,        status: "True", reason: Applied,    observedGeneration: 1 }   # bootstrap provider
+    - { type: NodeHealthy,         status: "True", reason: NodeReady,  observedGeneration: 1 }   # cluster provider
+    - { type: Ready,               status: "True", reason: Ready,      observedGeneration: 1 }   # machine provider
