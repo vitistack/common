@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft for comparison with [../proposals/](../proposals/) |
+| **Status** | Accepted |
 | **Date** | 2026-12-18 |
 | **Affects** | `common` and every provider operator |
 
@@ -307,9 +307,11 @@ Written by the cluster provider, except `WorkersReady` (MachineSet controller).
 | `Upgrading` | Some Machine isn't at its desired versions |
 | `Ready` | `ControlPlaneReady` and `WorkersReady` |
 
-## 13. Changes from the previous draft
+## 13. Design decisions
 
-| Previous draft | Here | Why |
+Each decision, and the alternative it replaced:
+
+| Alternative considered | Decision | Why |
 |---|---|---|
 | Consumers write `KubernetesCluster`, standalone `NodePool`, `MachineOperation`, per-cluster parameters and templates | Consumers write only `KubernetesCluster` | Goal 1 |
 | `NodePool` (generated or standalone), separate topology and NodePool controllers | `MachineSet` per pool, generated only; one MachineSet controller, from a library in `common`, run by each cluster provider | Standalone pools are a second consumer API; one controller is enough for generation and rollout |
@@ -317,12 +319,12 @@ Written by the cluster provider, except `WorkersReady` (MachineSet controller).
 | Template references overridable per cluster and per pool | Class only | Consumers don't write provider settings; a cluster needing other settings uses another class |
 | OS config contract (`TalosMachineConfig`, `TalosMachineConfigTemplate`) | Kept as the bootstrap contract, with a shorter status | Needed to combine machine and bootstrap providers freely |
 | `MachineOperation` for consumers, any provider | `MachineOperation` for platform admins; machine-provider actions (§8.5) | No provider credentials for basic operations; replacing is deleting the Machine |
-| – | Consumers choose from classes allowed for their namespace (§6) | Special cases are a class choice, not admin work |
-| Default class by annotation, picked by a generic webhook | Static CRD default on `className`; each provider runs the generic webhook for its own classes (§3.1) | No shared component and no coordinator between providers |
+| Default class only | Consumers choose from classes allowed for their namespace (§6) | Special cases are a class choice, not admin work |
+| Default class by annotation, picked by one shared webhook | Static CRD default on `className`; each provider runs the generic webhook for its own classes (§3.1) | No shared component and no coordinator between providers |
 | Detailed Talos bootstrap conditions on the generic cluster | Generic steps; provider details stay in the provider | Goal 4 |
 | `InPlace` decided from a status field | `InPlaceUpdates` condition on the class, set by the bootstrap provider | One rule for all gates (§10) |
 
-Kept: `osVersion` on the cluster, version-independent templates, conditions as the interface between controllers, provider kinds in their operators, Secrets owned by the cluster.
+Also decided: `osVersion` on the cluster, version-independent templates, conditions as the interface between controllers, provider kinds defined in their operators, Secrets owned by the cluster.
 
 ## 14. Decisions on the open questions
 
