@@ -12,12 +12,12 @@
 | **Written by** | Platform admin |
 | **Responsible controller** | – (read by whoever creates Machines) |
 | **In the proposal** | [§8.3 Bootstrap templates](../../../README.md#83-bootstrap-templates) · [§7.2 Rolling updates](../../../README.md#72-rolling-updates) |
-| **Referenced by** | [`KubernetesClusterClass`](../../kubernetesclusterclass.md) · [`MachineSet`](../../machineset.md) · [`TalosConfig`](talosconfig.md) |
+| **Referenced by** | [`KubernetesClusterClass`](../../kubernetesclusterclass.md) · [`NodePool`](../../nodepool.md) · [`TalosConfig`](talosconfig.md) |
 
 - Holds no versions; one template serves every version.
 - Talos moves settings between config documents across releases (network 1.12, KubeSpan 1.13, Kubernetes 1.14), so fields are intent and patches declare the Talos versions they apply to.
 - Links are selected by MAC, driver or PCI path, never by kernel name.
-- Changes roll out through the MachineSets.
+- Changes roll out through the NodePools.
 
 ## Example
 

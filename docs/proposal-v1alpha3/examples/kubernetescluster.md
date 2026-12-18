@@ -13,7 +13,7 @@
 | **Responsible controller** | Cluster provider of its class |
 | **In the proposal** | [§4 The consumer API](../README.md#4-the-consumer-api-kubernetescluster) · [§5 Defaults](../README.md#5-defaults) · [§12 Conditions](../README.md#12-conditions-on-kubernetescluster) |
 | **References** | [`KubernetesClusterClass`](kubernetesclusterclass.md) · [`MachineClass`](machineclass.md) |
-| **Creates** | [`MachineSet`](machineset.md) · [`Machine`](machine.md) |
+| **Creates** | [`NodePool`](nodepool.md) · [`Machine`](machine.md) |
 
 - Every field except a pool's name has a default from the class.
 - No provider settings: those live in the class and its parameters.
@@ -70,15 +70,15 @@ status:
   kubeconfigSecretName: prod-a-kubeconfig
   controlPlane: { replicas: 3, readyReplicas: 3 }
   nodePools:
-    - { name: general, machineSet: prod-a-general, replicas: 3, readyReplicas: 3 }
-    - { name: gpu,     machineSet: prod-a-gpu,     replicas: 4, readyReplicas: 4 }
+    - { name: general, nodePool: prod-a-general, replicas: 3, readyReplicas: 3 }
+    - { name: gpu,     nodePool: prod-a-gpu,     replicas: 4, readyReplicas: 4 }
   conditions:
     - { type: Accepted,                status: "True",  reason: Accepted,     observedGeneration: 7 }
     - { type: EndpointReady,           status: "True",  reason: Provided,     observedGeneration: 7 }
     - { type: ControlPlaneInitialized, status: "True",  reason: Initialized,  observedGeneration: 7 }
     - { type: ControlPlaneReady,       status: "True",  reason: Healthy,      observedGeneration: 7 }
     - { type: ControlPlaneUpgraded,    status: "True",  reason: UpToDate,     observedGeneration: 7 }
-    - { type: WorkersReady,            status: "True",  reason: Healthy,      observedGeneration: 7 }   # MachineSet controller
+    - { type: WorkersReady,            status: "True",  reason: Healthy,      observedGeneration: 7 }   # NodePool controller
     - { type: Upgrading,               status: "False", reason: UpToDate,     observedGeneration: 7 }
     - { type: Ready,                   status: "True",  reason: Ready,        observedGeneration: 7 }
 ```

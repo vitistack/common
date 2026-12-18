@@ -13,7 +13,7 @@
 | **Responsible controller** | Machine provider named in `controllerName` |
 | **In the proposal** | [§6 Classes](../README.md#6-classes) |
 | **References** | [`MachineProvider`](machineprovider.md) · [`KubevirtMachineParameters`](providers/kubevirt/kubevirtmachineparameters.md) |
-| **Referenced by** | [`KubernetesCluster`](kubernetescluster.md) · [`MachineSet`](machineset.md) · [`Machine`](machine.md) |
+| **Referenced by** | [`KubernetesCluster`](kubernetescluster.md) · [`NodePool`](nodepool.md) · [`MachineSet`](machineset.md) · [`Machine`](machine.md) |
 
 - Consumers refer to it by name in `KubernetesCluster`.
 - A managed-service cluster provider maps class names to its own sizes through its parameters.
