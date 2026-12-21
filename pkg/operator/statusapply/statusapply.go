@@ -57,6 +57,8 @@ type Patch[S any] struct {
 	conditions []metav1.Condition
 	dirty      bool
 	now        func() time.Time
+
+	keepEmptyConditions bool
 }
 
 // For starts a new Patch for obj. status is the starting status apply
@@ -71,6 +73,11 @@ func For[S any](obj client.Object, status S) *Patch[S] {
 		status:   status,
 		existing: currentConditions(obj),
 		now:      time.Now,
+	}
+	// Read ownership before omitempty drops an explicitly empty list.
+	// If the existing conditions could not be decoded, never clear them.
+	if cfg, ok := any(status).(interface{ OwnsRequiredConditions() bool }); ok {
+		p.keepEmptyConditions = cfg.OwnsRequiredConditions() && p.existing != nil
 	}
 	for _, t := range conditionTypes(status) {
 		if c, ok := conditions.Get(p.existing, t); ok {
@@ -182,7 +189,7 @@ func (p *Patch[S]) build(gvk schema.GroupVersionKind) (*unstructured.Unstructure
 	// The Patch keeps the conditions, so ones removed with RemoveCondition
 	// must not come back from the starting status.
 	delete(status, "conditions")
-	if len(p.conditions) > 0 {
+	if len(p.conditions) > 0 || p.keepEmptyConditions {
 		conds := make([]any, 0, len(p.conditions))
 		for i := range p.conditions {
 			c, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&p.conditions[i])
