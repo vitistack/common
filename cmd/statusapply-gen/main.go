@@ -9,17 +9,23 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
+
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/util/yaml"
 )
 
 const outputFile = "statusupdaters_gen.go"
@@ -49,23 +55,31 @@ func {{.}}StatusUpdater(obj *{{$.APIAlias}}.{{.}}, fieldManager string) (*status
 	}
 	return statusapply.For(obj, status), nil
 }
+{{if index $.RequiredConditions .}}
+// OwnsRequiredConditions reports whether extraction included the required
+// conditions list. A nil slice means the manager does not own the field.
+func (s *{{.}}StatusApplyConfiguration) OwnsRequiredConditions() bool {
+	return s != nil && s.Conditions != nil
+}
+{{end -}}
 {{end}}`))
 
 func main() {
 	dir := flag.String("dir", "", "directory of the generated apply configuration package")
 	apiImport := flag.String("api", "", "import path of the API types package")
+	crds := flag.String("crds", "", "optional multi-document CRD manifest for the API group")
 	flag.Parse()
 	if *dir == "" || *apiImport == "" {
-		fmt.Fprintln(os.Stderr, "usage: statusapply-gen -dir <applyconfiguration package dir> -api <api types import path>")
+		fmt.Fprintln(os.Stderr, "usage: statusapply-gen -dir <applyconfiguration package dir> -api <api types import path> [-crds <manifest>]")
 		os.Exit(2)
 	}
-	if err := run(*dir, *apiImport); err != nil {
+	if err := run(*dir, *apiImport, *crds); err != nil {
 		fmt.Fprintln(os.Stderr, "statusapply-gen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(dir, apiImport string) error {
+func run(dir, apiImport, crds string) error {
 	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		return fmt.Errorf("listing %s: %w", dir, err)
@@ -98,14 +112,18 @@ func run(dir, apiImport string) error {
 	}
 	sort.Strings(sorted)
 
-	// Aliased so it cannot clash with the generated package's own name.
-	apiAlias := "api" + filepath.Base(apiImport)
+	version := filepath.Base(apiImport)
+	required, err := requiredConditions(crds, version)
+	if err != nil {
+		return fmt.Errorf("reading CRDs from %s: %w", crds, err)
+	}
 	var buf bytes.Buffer
 	err = tmpl.Execute(&buf, map[string]any{
-		"Package":   pkgName,
-		"APIImport": apiImport,
-		"APIAlias":  apiAlias,
-		"Kinds":     sorted,
+		"Package":            pkgName,
+		"APIImport":          apiImport,
+		"APIAlias":           "api" + version,
+		"Kinds":              sorted,
+		"RequiredConditions": required,
 	})
 	if err != nil {
 		return fmt.Errorf("rendering: %w", err)
@@ -119,6 +137,42 @@ func run(dir, apiImport string) error {
 		return fmt.Errorf("writing %s: %w", out, err)
 	}
 	return nil
+}
+
+// requiredConditions finds kinds whose status requires a conditions array.
+// Apply configurations alone cannot tell us this: all their fields use omitempty.
+func requiredConditions(path, version string) (map[string]bool, error) {
+	required := make(map[string]bool)
+	if path == "" {
+		return required, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	decoder := yaml.NewYAMLOrJSONDecoder(f, 4096)
+	for {
+		var crd apiextensionsv1.CustomResourceDefinition
+		err := decoder.Decode(&crd)
+		if errors.Is(err, io.EOF) {
+			return required, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		for i := range crd.Spec.Versions {
+			v := &crd.Spec.Versions[i]
+			if v.Name != version || v.Schema == nil || v.Schema.OpenAPIV3Schema == nil {
+				continue
+			}
+			status := v.Schema.OpenAPIV3Schema.Properties["status"]
+			if status.Properties["conditions"].Type == "array" && slices.Contains(status.Required, "conditions") {
+				required[crd.Spec.Names.Kind] = true
+			}
+		}
+	}
 }
 
 // collectKinds adds every Kind for which the file declares

@@ -84,6 +84,12 @@ func KubernetesClusterStatusUpdater(obj *apiv1alpha1.KubernetesCluster, fieldMan
 	return statusapply.For(obj, status), nil
 }
 
+// OwnsRequiredConditions reports whether extraction included the required
+// conditions list. A nil slice means the manager does not own the field.
+func (s *KubernetesClusterStatusApplyConfiguration) OwnsRequiredConditions() bool {
+	return s != nil && s.Conditions != nil
+}
+
 // KubernetesProviderStatusUpdater starts a status Patch for obj that holds the status
 // fieldManager already owns, so Apply keeps it. fieldManager must be the
 // client.FieldOwner later passed to Apply. See statusapply.For.
