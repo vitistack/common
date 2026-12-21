@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/vitistack/common/pkg/operator/statusapply"
+	v1alpha1 "github.com/vitistack/common/pkg/v1alpha1"
+	acv1 "github.com/vitistack/common/pkg/v1alpha1/applyconfiguration/pkg/v1alpha1"
 	v1alpha2 "github.com/vitistack/common/pkg/v1alpha2"
 	ac "github.com/vitistack/common/pkg/v1alpha2/applyconfiguration/pkg/v1alpha2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -25,7 +27,10 @@ type fakeClient struct {
 	opts  client.SubResourceApplyOptions
 }
 
-func (c *fakeClient) GroupVersionKindFor(runtime.Object) (schema.GroupVersionKind, error) {
+func (c *fakeClient) GroupVersionKindFor(obj runtime.Object) (schema.GroupVersionKind, error) {
+	if _, ok := obj.(*v1alpha1.KubernetesCluster); ok {
+		return v1alpha1.GroupVersion.WithKind("KubernetesCluster"), nil
+	}
 	return nnGVK, nil
 }
 
@@ -136,11 +141,72 @@ func TestRemoveOwnedCondition(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := sent(t, c).Status
-	if len(got.Conditions) != 0 {
-		t.Errorf("conditions = %+v, want none", got.Conditions)
+	if got.Conditions != nil {
+		t.Errorf("conditions = %+v, want optional list omitted", got.Conditions)
 	}
 	if got.VlanID != 42 {
 		t.Errorf("vlanId = %d, want owned value 42 kept", got.VlanID)
+	}
+}
+
+func TestKubernetesClusterEmptyConditions(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		owner      string
+		removeLast bool
+		want       string
+	}{
+		{name: "change phase", owner: "ctrl", want: "[]"},
+		{name: "remove last condition", owner: "ctrl", removeLast: true, want: "[]"},
+		{name: "another manager owns conditions", owner: "other"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cluster := &v1alpha1.KubernetesCluster{}
+			cluster.Name = "demo"
+			cluster.Status.Conditions = []v1alpha1.KubernetesClusterCondition{}
+			if tc.removeLast {
+				cluster.Status.Conditions = []v1alpha1.KubernetesClusterCondition{{
+					Type: "Ready", Status: "True", LastTransitionTime: "2026-01-01T00:00:00Z",
+				}}
+			}
+			cluster.ManagedFields = []metav1.ManagedFieldsEntry{{
+				Manager:     tc.owner,
+				Operation:   metav1.ManagedFieldsOperationApply,
+				APIVersion:  v1alpha1.GroupVersion.String(),
+				Subresource: "status",
+				FieldsType:  "FieldsV1",
+				FieldsV1:    metav1.NewFieldsV1(`{"f:status":{"f:conditions":{}}}`),
+			}}
+
+			p, err := acv1.KubernetesClusterStatusUpdater(cluster, "ctrl")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.removeLast {
+				p.RemoveCondition("Ready")
+			} else {
+				p.Status().WithPhase("Running")
+			}
+
+			c := &fakeClient{}
+			if err := p.Apply(t.Context(), c, client.FieldOwner("ctrl")); err != nil {
+				t.Fatal(err)
+			}
+			b, err := json.Marshal(c.obj)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var patch struct{ Status map[string]json.RawMessage }
+			if err := json.Unmarshal(b, &patch); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.removeLast && string(patch.Status["phase"]) != `"Running"` {
+				t.Errorf("phase = %s, want Running", patch.Status["phase"])
+			}
+			if got := string(patch.Status["conditions"]); got != tc.want {
+				t.Errorf("status.conditions = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
